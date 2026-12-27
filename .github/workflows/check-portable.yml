@@ -11,19 +11,26 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
-      - name: Download and verify v35.0.0
+      - name: Download and verify v36.0.0
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $folder = Join-Path $env:RUNNER_TEMP 'PoloHUD-check'
           New-Item -ItemType Directory -Path $folder | Out-Null
           $archive = Join-Path $env:RUNNER_TEMP 'PoloHUD.zip'
-          $url = 'https://github.com/poloe30/PoloHUD/releases/download/v35.0.0/PoloHUD-35-Windows-x64.zip'
+          $url = 'https://github.com/poloe30/PoloHUD/releases/download/v36.0.0/PoloHUD-36-Windows-x64.zip'
           Invoke-WebRequest -Uri $url -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive).Hash -ne '2ce1710cad735f4629df8d134396d9c4b9b57ea4fcc89d0228d534098580e49d') {
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne '4c3db4334a02d76f5b732da8e99b39b63e0b11ff1702fb2c7d6d3af898ffed14') {
             throw 'Unexpected archive digest'
           }
           [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $folder)
+      - name: Prepare pinned components before taking the container offline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'PoloHUD-check\PoloHUD\runtime'
+          & (Join-Path $root 'python.exe') -I -B -X utf8 (Join-Path $root 'bootstrap.py')
+          if ($LASTEXITCODE) { throw 'First-run preparation failed' }
       - name: Run inside a new offline Windows container
         shell: pwsh
         run: |
@@ -39,6 +46,8 @@ jobs:
           $env:POLO_BATCH = '1'
           $env:POLO_PORTABLE = '1'
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          & .\runtime\python.exe -I -B -X utf8 .\runtime\bootstrap.py --offline
+          if ($LASTEXITCODE) { throw 'Offline component verification failed' }
           & .\runtime\python.exe -I -B -c "import cv2,av,PIL,numpy;print('Portable video libraries OK')"
           if ($LASTEXITCODE) { throw "Portable Python failed $LASTEXITCODE" }
           & .\runtime\ffmpeg.exe -version
@@ -68,9 +77,13 @@ jobs:
           project = Path('project.json')
           data = json.loads(project.read_text(encoding='utf8'))
           assert data['source']['frameCount'] == 120 and any(map(any, data['spectral']))
-          layer = np.zeros((218, 1280, 4), dtype=np.uint8)
+          from geometry import output_size, overlay_height
+          width, height = output_size(data)
+          assert (width, height) == (640, 360)
+          layer = np.zeros((overlay_height(width), width, 4), dtype=np.uint8)
           with open('test.seq', 'xb') as stream:
               for i in range(120):
+                  layer.fill(0)
                   layer[10:30, 20+i:30+i] = (0, 180, 255, 255)
                   ok, png = cv2.imencode('.png', layer)
                   assert ok
@@ -82,6 +95,10 @@ jobs:
           for file in ['input/clean.mp4', 'test.mp4', 'test.mov']:
               with av.open(file) as video:
                   assert len(video.streams.audio) == int(file == 'test.mp4')
+                  codec = video.streams.video[0].codec_context
+                  assert (codec.width, codec.height) == (width, height)
+                  if file.endswith('.mov'):
+                      assert codec.name == 'prores' and codec.format.name.startswith('yuva444p')
                   count = 0
                   for frame in video.decode(video=0):
                       assert frame.pts * frame.time_base == Fraction(count, 120)
