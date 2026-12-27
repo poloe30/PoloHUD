@@ -1,6 +1,6 @@
 # PoloHUD 36 · From your recording to a finished overlay
 
-Noncommercial use only. Version 36 uses original demo art. See the credits for previous media and contact polo about any rights issue for prompt removal.
+PoloHUD is for noncommercial use. Check permissions for any media you import.
 
 Choose your weapon and click **Mark attack** as the swing or shot begins. Log the splat at the personal notification. A single swing can produce two results. Verify any carried count in the full recording. More weapons, personal clam possession, Rainmaker and OBS are on the roadmap.
 
@@ -8,7 +8,7 @@ Choose your weapon and click **Mark attack** as the swing or shot begins. Log th
 
 Clip 4 in this tutorial carries in one verified splat. Log 2, 3 and 4. Clips 9, 14 and 16 below refer to the older 16-clip demo only.
 
-[素材署名 · Credits · 利用条件](../USAGE.md)
+[Usage and contact](../USAGE.md)
 
 [简体中文](使用教程.md) · [繁體中文](Guide.zh-Hant.md) · [English](Guide.en.md) · [日本語](Guide.ja.md)
 

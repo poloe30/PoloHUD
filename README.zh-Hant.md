@@ -1,18 +1,18 @@
 # PoloHUD 36 · Windows x64 版
 
-僅限非商業使用。36 版採用原創示範圖形，舊版來源與聯絡方式見使用說明。收到權利人聯繫我會第一時間下架。
+僅限非商業使用。匯入圖片或音樂前，請先確認使用權限。
 
 選武器後，在起手影格點「記錄出手」，在本人擊倒通知出現時才寫入。一甩兩殺只記一次出手。請先核對原片再設定入鏡已有。其餘武器、個人蛤蜊持有、魚虎換手與 OBS 列入開發計畫。
 
 [ROADMAP](ROADMAP.md)
 
-[素材署名 · Credits · 利用条件](USAGE.md)
+[使用範圍與聯絡方式](USAGE.md)
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 為《斯普拉遁 3》的對戰影片加上動態介面。你可以分開記錄出手、對方倒下和自己收到通知的時間，讓兩側頻譜跟著音樂起伏，並在換鏡時切換特殊武器盤中的 GIF。
 
-[取得免安裝版](https://github.com/poloe30/PoloHUD/releases/tag/v36.0.0) · [完整操作手冊](docs/Guide.zh-Hant.md)
+[取得免安裝版](https://github.com/poloe30/PoloHUD/releases/latest) · [完整操作手冊](docs/Guide.zh-Hant.md)
 
 1. 在 **Assets** 下載 **PoloHUD-36-Windows-x64.zip** · 首次啟動從 PyPI 下載並核對約 137 MB 的元件，之後可離線使用。 請完整解壓至可寫入的資料夾。
 2. 雙擊 `开始使用.cmd`，選一小段 16∶9 MP4。想保留遊戲聲音，在音訊視窗按「取消」。需要配樂時可選已混好的音軌，再視需要加入 UTF-8 LRC。

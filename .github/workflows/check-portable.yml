@@ -11,16 +11,16 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
-      - name: Download and verify v36.0.0
+      - name: Download and verify v36.0.1
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $folder = Join-Path $env:RUNNER_TEMP 'PoloHUD-check'
           New-Item -ItemType Directory -Path $folder | Out-Null
           $archive = Join-Path $env:RUNNER_TEMP 'PoloHUD.zip'
-          $url = 'https://github.com/poloe30/PoloHUD/releases/download/v36.0.0/PoloHUD-36-Windows-x64.zip'
+          $url = 'https://github.com/poloe30/PoloHUD/releases/download/v36.0.1/PoloHUD-36-Windows-x64.zip'
           Invoke-WebRequest -Uri $url -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive).Hash -ne '4c3db4334a02d76f5b732da8e99b39b63e0b11ff1702fb2c7d6d3af898ffed14') {
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne '957fd4e7b92278033c7e7f8919bc06691c553d9b13f6c11d8ba9b715cf1a998f') {
             throw 'Unexpected archive digest'
           }
           [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $folder)
