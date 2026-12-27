@@ -1,0 +1,92 @@
+name: Verify Windows portable archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - name: Download and verify v35.0.0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = Join-Path $env:RUNNER_TEMP 'PoloHUD-check'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP 'PoloHUD.zip'
+          $url = 'https://github.com/poloe30/PoloHUD/releases/download/v35.0.0/PoloHUD-35-Windows-x64.zip'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne '2ce1710cad735f4629df8d134396d9c4b9b57ea4fcc89d0228d534098580e49d') {
+            throw 'Unexpected archive digest'
+          }
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $folder)
+      - name: Run inside a new offline Windows container
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = Join-Path $env:RUNNER_TEMP 'PoloHUD-check'
+          @'
+          $ErrorActionPreference = 'Stop'
+          foreach ($exe in @('python.exe', 'pip.exe', 'py.exe', 'ffmpeg.exe')) {
+            if (Get-Command $exe -ErrorAction SilentlyContinue) { throw "System copy found $exe" }
+          }
+          Write-Host 'No system Python, py, pip or FFmpeg'
+          Set-Location C:\check\PoloHUD
+          $env:POLO_BATCH = '1'
+          $env:POLO_PORTABLE = '1'
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          & .\runtime\ffmpeg.exe -nostdin -v error -f lavfi -i testsrc2=s=640x360:r=120:d=1 -f lavfi -i anoisesrc=r=48000:d=1:a=0.04 -c:v libx264 -preset ultrafast -c:a aac -n C:\check\input.mp4
+          if ($LASTEXITCODE) { throw 'FFmpeg fixture failed' }
+          $import = Get-ChildItem -LiteralPath . -Filter '*.cmd' | Where-Object {
+            (Get-Content $_.FullName -Raw -Encoding Ascii) -match 'desktop\.py" import '
+          }
+          if (@($import).Count -ne 1) { throw 'Missing import command' }
+          & $import.FullName C:\check\input.mp4
+          if ($LASTEXITCODE) { throw 'Portable import failed' }
+          & .\runtime\python.exe -I -B -X utf8 C:\check\verify.py
+          if ($LASTEXITCODE) { throw 'Portable export failed' }
+          '@ | Set-Content -LiteralPath (Join-Path $folder 'run.ps1') -Encoding ascii
+          @'
+          from pathlib import Path
+          import json, os, sys, struct
+          from fractions import Fraction
+          import cv2, av, numpy as np
+          root = Path.cwd()
+          sys.path.insert(0, str(root/'engine'))
+          sessions = root/'sessions'
+          work = sessions/(sessions/'current.txt').read_text(encoding='utf8').strip()
+          os.chdir(work)
+          import compose, alpha
+          project = Path('project.json')
+          data = json.loads(project.read_text(encoding='utf8'))
+          assert data['source']['frameCount'] == 120 and any(map(any, data['spectral']))
+          layer = np.zeros((218, 1280, 4), dtype=np.uint8)
+          with open('test.seq', 'xb') as stream:
+              for i in range(120):
+                  layer[10:30, 20+i:30+i] = (0, 180, 255, 255)
+                  ok, png = cv2.imencode('.png', layer)
+                  assert ok
+                  stream.write(struct.pack('<I', len(png)))
+                  stream.write(png.tobytes())
+          compose.compose(project, [Path('test.seq')], Path('film.mp4'))
+          compose.mux(Path('film.mp4'), Path('test.mp4'))
+          alpha.export(project, Path('test.seq'), Path('test.mov'))
+          for file in ['input/clean.mp4', 'test.mp4', 'test.mov']:
+              with av.open(file) as video:
+                  assert len(video.streams.audio) == int(file == 'test.mp4')
+                  count = 0
+                  for frame in video.decode(video=0):
+                      assert frame.pts * frame.time_base == Fraction(count, 120)
+                      if file.endswith('.mov') and count == 60:
+                          mask = frame.to_ndarray(format='rgba')[:, :, 3]
+                          assert mask.min() == 0 and mask.max() == 255
+                      count += 1
+                  assert count == 120
+                  print(file, count, 'frames OK')
+          '@ | Set-Content -LiteralPath (Join-Path $folder 'verify.py') -Encoding ascii
+          docker run --network none --mount "type=bind,source=$folder,target=C:\check" mcr.microsoft.com/windows/servercore:ltsc2022 powershell.exe -NoProfile -File C:\check\run.ps1
+          if ($LASTEXITCODE) { throw 'Windows Server Core test failed' }
