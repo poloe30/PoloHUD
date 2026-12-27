@@ -4,6 +4,8 @@
 
 **[下载 Windows x64 版](https://github.com/poloe30/PoloHUD/releases/latest)**　[操作手册](docs/使用教程.md)　[开发计划](ROADMAP.md)　[权利与联系](USAGE.md)
 
+**[跟视频练习 · 约 212 MB](https://github.com/poloe30/PoloHUD/releases/download/v36.0.1/PoloHUD-Practice-Kit.zip)**　解压后打开「跟练.html」。包里有带游戏声的录像、逐字练习、五张动图和标好的五镜工程。想用《咏春》，选自己的 DJAh Remix 版录音和歌词，页面会在本机对齐时间。
+
 给自己的对战录像做一套会跟着操作变化的界面。先标出手，再标个人击倒。宽滚筒只甩一下也能记两次击倒，碳刷的推进、回旋泼桶的墨团和长热的延迟爆开各有自己的动作。
 
 ![宽滚筒、碳刷、回旋泼桶、长热、斯普拉炸弹和滚行的动作演示](https://raw.githubusercontent.com/poloe30/PoloHUD/main/docs/media/actions.gif)
