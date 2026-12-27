@@ -39,8 +39,12 @@ jobs:
           $env:POLO_BATCH = '1'
           $env:POLO_PORTABLE = '1'
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          & .\runtime\python.exe -I -B -c "import cv2,av,PIL,numpy;print('Portable video libraries OK')"
+          if ($LASTEXITCODE) { throw "Portable Python failed $LASTEXITCODE" }
+          & .\runtime\ffmpeg.exe -version
+          if ($LASTEXITCODE) { throw "FFmpeg startup failed $LASTEXITCODE" }
           & .\runtime\ffmpeg.exe -nostdin -v error -f lavfi -i testsrc2=s=640x360:r=120:d=1 -f lavfi -i anoisesrc=r=48000:d=1:a=0.04 -c:v libx264 -preset ultrafast -c:a aac -n C:\check\input.mp4
-          if ($LASTEXITCODE) { throw 'FFmpeg fixture failed' }
+          if ($LASTEXITCODE) { throw "FFmpeg fixture failed $LASTEXITCODE" }
           $import = Get-ChildItem -LiteralPath . -Filter '*.cmd' | Where-Object {
             (Get-Content $_.FullName -Raw -Encoding Ascii) -match 'desktop\.py" import '
           }
@@ -88,5 +92,5 @@ jobs:
                   assert count == 120
                   print(file, count, 'frames OK')
           '@ | Set-Content -LiteralPath (Join-Path $folder 'verify.py') -Encoding ascii
-          docker run --network none --mount "type=bind,source=$folder,target=C:\check" mcr.microsoft.com/windows/servercore:ltsc2022 powershell.exe -NoProfile -File C:\check\run.ps1
-          if ($LASTEXITCODE) { throw 'Windows Server Core test failed' }
+          docker run --network none --mount "type=bind,source=$folder,target=C:\check" mcr.microsoft.com/windows/server:ltsc2022 powershell.exe -NoProfile -File C:\check\run.ps1
+          if ($LASTEXITCODE) { throw "Windows Server test failed $LASTEXITCODE" }
