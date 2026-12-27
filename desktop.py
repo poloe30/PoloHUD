@@ -113,7 +113,7 @@ def launch(session, hidden):
     s = (SESSIONS / session).resolve()
     if s != SESSIONS/session or not (s/'project.json').is_file():
         raise ValueError('没有找到完整工程。')
-    print('PoloHUD 35    |    Keep this window open.    Ctrl+C to stop.',flush=True)
+    print('PoloHUD 36    |    Keep this window open.    Ctrl+C to stop.',flush=True)
     command = [sys.executable, '-B', '-X', 'utf8', str(ENGINE/'server.py'), session]
     if hidden:
         command.append('--no-browser')

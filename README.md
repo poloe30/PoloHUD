@@ -1,56 +1,31 @@
-# PoloHUD 35.1
+# PoloHUD 36 · 对战录像剪辑
 
-**限非商用 · 图标和动作尚未覆盖全部主武器、副武器及大招。** 本期演示中的五张鲨猫 GIF 来自微博 **yogin幺了个菁 老师**。polo 仅用于非商业示范。如有权利问题请[联系我本人](https://github.com/poloe30/PoloHUD/issues)。请先确认自己使用的 GIF 已获相应用途授权。
+[简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-推荐请你平时使用、能在本机读文件和操作网页的 Agent 协助。先点「委托助手」，把要求和工程目录交给它。请它先核对原录像和每条通知，拿不准的武器留给你确认。
+**[下载 Windows x64 版](https://github.com/poloe30/PoloHUD/releases/latest)**　[操作手册](docs/使用教程.md)　[开发计划](ROADMAP.md)　[权利与联系](USAGE.md)
 
-**换盘与计数**　相邻两镜选不同封面，换面会抬针、整张黑胶出盘、翻面、落盘。若同一波连杀的首条通知在开头就已出现，回看原片核实后到「动作」填「入镜已有」并点「确认起数」。例子中填 1，后续新增三条记 2、3、4。不能核实同一波时保留 0。可用「本镜主武器原图」载入自己有权使用的武器图。选用图片需在重开时重新连接。
+给自己的对战录像做一套会跟着操作变化的界面。先标出手，再标个人击倒。宽滚筒只甩一下也能记两次击倒，碳刷的推进、回旋泼桶的墨团和长热的延迟爆开各有自己的动作。
 
-[素材署名 · Credits · 利用条件](USAGE.md)
+![宽滚筒、碳刷、回旋泼桶、长热、斯普拉炸弹和滚行的动作演示](https://raw.githubusercontent.com/poloe30/PoloHUD/main/docs/media/actions.gif)
 
-[简体中文](README.md)　·　[繁體中文](README.zh-Hant.md)　·　[English](README.en.md)　·　[日本語](README.ja.md)
-
-给《斯普拉遁 3》的对战录像加一套会动的界面。把大招盘换成自己的 GIF，给每次击倒和滚行标时间，让声谱跟着音乐走。
-
-**[下载 Windows x64 免安装版](https://github.com/poloe30/PoloHUD/releases/download/v35.1.0/PoloHUD-35.1-Windows-x64.zip)**　·　[分步教程](docs/使用教程.md)　·　[发布说明和校验值](https://github.com/poloe30/PoloHUD/releases/tag/v35.1.0)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/poloe30/PoloHUD/v35.1.0/docs/media/record.gif" width="26%" alt="换镜头时唱针抬起、两面动图交接、唱针落回">
-  <img src="https://raw.githubusercontent.com/poloe30/PoloHUD/v35.1.0/docs/media/roster.gif" width="60%" alt="队友就绪、阵亡和回场">
-</p>
-<p align="center">
-  <img src="https://raw.githubusercontent.com/poloe30/PoloHUD/v35.1.0/docs/media/spectrum.gif" width="66%" alt="左右声谱和逐字歌词">
+<p>
+  <img src="https://raw.githubusercontent.com/poloe30/PoloHUD/main/docs/media/record.gif" width="27%" alt="整张黑胶离座翻面">
+  <img src="https://raw.githubusercontent.com/poloe30/PoloHUD/main/docs/media/roster.gif" width="59%" alt="队列就绪和阵亡">
 </p>
 
-动图使用原创图形示范。自己的实机画面可以沿用原生武器，也可以替换图片。
+## 从下载到第一段成片
 
-## 第一次用
+1. 在 Assets 里选择 **PoloHUD-36-Windows-x64.zip**。完整解压到可写文件夹，双击 **开始使用.cmd**。首次启动从 PyPI 文件服务下载并核验约 137 MB 的运行组件，准备好以后可离线工作。无需自行安装 Python、FFmpeg 或购买 API。
+2. 选一条横版 16∶9 MP4。想保留录像声音时，第二个窗口点「取消」。选其他音轨将替换原声。第三个窗口可选带时间的 UTF-8 歌词文件。
+3. 在浏览器中点「对局」，逐镜设置模式、队色、时钟和分数。先检查实机已有的文字，避免叠在一起。点「队列」分别标记就绪、离场和复活。
+4. 到「动作」页选武器，停在攻击起势，点「记录出手」。底部出现本人击倒通知后，核对累计次数，点「写入」。同一波在剪口前有过击倒，请先回看原片，确认后填「入镜已有」。
+5. 下一局的第一帧点「当前帧切新局」。到「大招」选「唱盘与唱臂」，选不同的封面编号和「从本镜换面」，再点「换图 / GIF」。点「回看换面」看黑胶翻转。请使用有权使用的图像。
+6. 保存工程 JSON，选择带声 MP4 或透明 MOV 导出。新导入按源片尺寸输出，最高 3840×2160。旧工程已经压成 720p 的底片，需要用原录像重新导入才能恢复高清。文件在 `sessions/工程编号/export/导出编号/`。
 
-1. 从发布页的 **Assets** 下载 **PoloHUD-35.1-Windows-x64.zip**。解压到可写文件夹，双击 **开始使用.cmd**。包内已经配好 Python 和 FFmpeg。
-2. 先选一段 16∶9 的 MP4。音频窗口点「取消」保留录像原声。想同时保留枪声和配乐，选择提前混好的音轨。歌词窗口可选 UTF-8 LRC，也可取消。
-3. 保持命令窗口打开，在 Chrome 或 Edge 编辑。右上角能切换简中、繁中、英语、日语。选「对局」设模式和队色。
-4. 在下一镜的第一帧点「当前帧切新局」。让两镜都用「唱盘与唱臂」，分别选封面 1 和 2，依次点「从本镜换面」和「换图 / GIF」。点「回看换面」看抬针、换盘和落针。
-5. 在敌方格子变暗时标「阵亡」。见到下方新出现的本人通知，再到「动作」选武器和次数，点「写入」。同一炮两条提示，记两次。
-6. 点「保存工程」保留设置，再点「导出」。输出在 `sessions/工程编号/export/导出编号/`。导出的 MP4 可以直接播放。透明 MOV 放在原录像上方并对齐首帧。
+推荐让平时使用且信任的本地 Agent 协助。点「委托助手」，把要求和工程目录一起交给它。请它先核对原片、武器和个人通知，再给你看第一段。手动操作也能完成全流程。
 
-## 常用操作
+## 适用范围
 
-| 想做的事 | 打开面板 | 观察位置 |
-| --- | --- | --- |
-| 倒计时、跳分和持有数 | 对局 | 涂地、区域、塔楼、鱼虎、蛤蜊各有自己的布局 |
-| 就绪、阵亡和复活 | 队列 | 从时钟右边第一格开始数敌方槽位 |
-| 滚行、出手、击倒、连击 | 动作 | 分开看实机动作和下方本人通知 |
-| GIF 切换和蓄力 | 大招 | 盘心显示表情，外圈展示能量，唱臂跟着切点动 |
-| 歌名、歌词与声谱 | 音乐 | 音轨决定声谱，LRC 或手标决定何时出字 |
-| 赤金四叉、墨压波、四杀 04 | 团灭 | 先确认原生 WIPEOUT，04 还要核对四条本人击倒 |
-| 独立移动、隐藏或复位 | 图层 | 选择单独的层，或调整整套缩放 |
-
-## 使用边界
-
-- 这是录像后期工具。战况由你标记，OBS 实时识别需要另行适配。用自己的录像时，原来录进去的 HUD 依然可见，重叠区域可提前清底。
-- 画面输出 1280×720，按源画面时间戳处理。带声 MP4 含底片和全屏团灭演出，透明 MOV 只含叠层。透明视频和中间帧会占用较多空间，建议先试几秒。
-- 编辑器和音频分析在本机运行，手动操作无需账号、API 或网络。你需要自备素材。外选图像与 GIF 重新打开时需要再连接。
-- 适用环境为 Windows x64 和支持本地 H.264、AAC 的浏览器。分享时直接发原版 ZIP。用户工程里有私人的录像、混音和歌词。
-- [安全说明](SECURITY.md)　·　[从源码构建](https://github.com/poloe30/PoloHUD/tree/v35.1.0/portable)　·　[第三方组件](https://github.com/poloe30/PoloHUD/blob/v35.1.0/portable/NOTICES.md)
-
-PoloHUD 是个人创作工具，与任天堂没有隶属关系。
+- 战况由人标记，声谱从导入音轨计算，歌词按 LRC 或手动时间入场。用于录像后期。OBS、蛤蜊个人持有、鱼虎换手和完整武器库列在[开发计划](ROADMAP.md)。
+- 原创部分仅限非商业使用。旧版鲨猫 GIF 的来源、未获单独授权的情况和下架联系见[使用说明](USAGE.md)。项目独立制作，与任天堂无隶属关系。
+- 分享原始 ZIP 或下载链接。已使用的文件夹里有本地运行库、个人素材和工程。[安全说明](SECURITY.md) · [组件来源](https://github.com/poloe30/PoloHUD/blob/main/portable/PUBLIC-NOTICES.md)

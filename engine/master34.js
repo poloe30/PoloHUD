@@ -207,7 +207,7 @@ function pulseUI(){if(window.onlyTime){layer('clock',pulseClock);return;}
  layer('L',()=>pulseTeams(0));layer('R',()=>pulseTeams(1));layer('clock',pulseClock);
  if(S.mode!=='turf'){
   for(let i=0;i<2;i++)layer(i?'right':'left',()=>{C.translate(i?-94:94,-5);pulseSide(i,b)});
-  layer('icon',()=>{C.translate(0,-3);const hit=prevOf(P.events.filter(x=>x.kind==='action'&&x.count>0&&x.t>=S.t),tm);const r=1.16+(hit?.t?Math.exp(-5*(tm-hit.t))*.45:0);C.scale(r,r);handWeapon(b)});
+  layer('icon',()=>{C.translate(0,-3);const hit=prevOf(P.events.filter(x=>x.kind==='action'&&x.count>0&&x.t>=S.t),tm);const r=1.16+(hit?Math.exp(-7*(tm-hit.t))*.23:0);C.scale(r,r);handWeapon(b,hit)});
  }
 
  layer('dial',()=>{if(S.dialStyle==='redraw'){dial();at(-47,-42,sub,0,.94)}else{pulseDial();if(S.dialStyle!=='native')discNeedle()}});C.restore()
@@ -220,7 +220,7 @@ function tideGlyph(b){
  let e=prevOf(P.events.filter(e=>e.kind==='action'&&e.t>=S.t),tm);
  let id=['special','launch','raiseRPG'].includes(e?.v)?S.special:S.mainId;
  let key='weapon-'+id+'-'+e?.v;
- if(media[key]&&overlay(key,0,0,52,36)){if(e?.count>1)glassLabel(e.count,Math.exp(-(tm-e.t)*7));return}
+ if(media[key]&&overlay(key,0,0,52,36)){if(e?.count>1)streakCount(e.count,tm-e.t);return}
  glyphV2(b);
 }
 
@@ -251,53 +251,42 @@ function handWords(){
  }
  C.restore()
 }
-function mainPortrait() {
- const key = 'nativeMain-'+S.k;
- if (!media[key]) return false;
- C.save();
- C.beginPath();
- C.arc(0,0,18.8,0,tau);
- C.clip();
- overlay(key,0,0,41,40);
- C.restore();
- return true;
-}
-
-function handWeapon(b){
- const e=prevOf(P.events.filter(v=>v.t>=S.t&&v.kind==='action'),tm);
- if(!e){
-   if(S.carry>0){
-     if(media['nativeMain-'+S.k])mainPortrait();
-     glassLabel(S.carry,0);
-   }
-   return;
- }
- const age=tm-e.t;
- const confirmedNames = {carbon:'碳刷',wide:'宽滚筒',machine:'洗衣机',range:'长热'};
- const isMain = e.count && !['special','sub'].includes(e.v);
- if(confirmedNames[e.v] || (isMain && media['nativeMain-'+S.k])){
-   C.save();
-   C.rotate(-.16 * Math.exp(-age*7));
-   if(!mainPortrait()){
-     text(confirmedNames[e.v],0,1,18,WHITE,52,1.5,true);
-   }
-   C.restore();
-   if(e.count>1)glassLabel(e.count,Math.exp(-age*7));
-   return;
- }
- if(e.v==='throw'||e.v==='marker'||(S.mainId==='Shooter_Expert_00'&&(e.v==='fire'||e.v==='shot'))){
-  const id=e.v==='throw'?S.sub:e.v==='marker'?'LineMarker':'Shooter_Expert_00';
-  let img=window.icon26[id];
-  if(img){
-   C.save();airy(0,0,49,22,'#141020',.56);C.shadowColor='#1b142b';C.shadowBlur=6;
-   let s=id==='LineMarker'?79:id==='Shooter_Expert_00'?79:44;
-   let rot=id==='LineMarker'?-.36+.11*Math.sin(16*age):id==='Shooter_Expert_00'?.06*Math.sin(23*age):age*5;
-   C.translate((id==='LineMarker'?15:-4)*Math.exp(-age*8),-4*Math.sin(age*14)*Math.exp(-age*5));
-   C.rotate(rot);if(id==='Bomb_Splash'){C.filter='brightness(0) invert(1)'; C.shadowColor='#362760';C.shadowBlur=6;}C.drawImage(img,-s*.5,-s*.28,s,s*.56);C.restore();
-   if(e.count>1)glassLabel(e.count,0);return
+function handWeapon(b, latestHit) {
+  const event=prevOf(P.events.filter(e=>e.kind==='action' && e.t>=S.t),tm);
+  if (animateAction(event, latestHit)) return;
+  if (!event) {
+    if(S.carry>0) streakCount(S.carry,Infinity);
+    return;
   }
- }
- tideGlyph(b)
+
+  const age=tm-event.t;
+  const isMain = event.count && !['special','sub'].includes(event.v);
+  if (isMain && media['nativeMain-'+S.k]) {
+    const impact=Math.exp(-age*8);
+    at(-3*impact,1.3*Math.sin(4*tm),()=>customMain(40,30),-.15*impact+.05*Math.sin(tm*5));
+    streakCount(event.count,age);
+    return;
+  }
+  if (event.v==='throw'||event.v==='marker'||
+      (S.mainId==='Shooter_Expert_00'&&(event.v==='fire'||event.v==='shot'))) {
+    const id=event.v==='throw'?S.sub:event.v==='marker'?'LineMarker':'Shooter_Expert_00';
+    const img=window.icon26[id];
+    if(img) {
+      C.save();
+      airy(0,0,49,22,'#141020',.56);
+      C.shadowColor='#1b142b';
+      C.shadowBlur=6;
+      const size=id==='LineMarker'||id==='Shooter_Expert_00'?79:44;
+      const rotation=id==='LineMarker'?-.36+.11*Math.sin(16*age):id==='Shooter_Expert_00'?.06*Math.sin(23*age):age*5;
+      C.translate((id==='LineMarker'?15:-4)*Math.exp(-age*8),-4*Math.sin(age*14)*Math.exp(-age*5));
+      C.rotate(rotation);
+      C.drawImage(img,-size*.5,-size*.28,size,size*.56);
+      C.restore();
+      streakCount(event.count,age);
+      return;
+    }
+  }
+  tideGlyph(b);
 }
 async function readHandIcons(){
  window.icon26={};
@@ -397,17 +386,24 @@ function drawSleeve(cue, seconds, angle) {
 
 // The 25b record is a reversible solid. Work in 720p coordinates so the
 // browser preview, PNG stream and transparent export use the same projection.
-const projectionSize = 208;
-const textureSize = 160;
+const discBuffers = new Map();
 
 function canvasForDisc(size, read) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   return canvas.getContext('2d', {willReadFrequently:read});
 }
-const vinylTexture = canvasForDisc(textureSize,true);
-const vinylProjection = canvasForDisc(projectionSize,false);
-const vinylPixels = vinylProjection.createImageData(projectionSize,projectionSize);
+function recordBuffers(density) {
+  if (!discBuffers.has(density)) {
+    const projectionSize = 208 * density;
+    const textureSize = 160 * density;
+    const vinylTexture = canvasForDisc(textureSize,true);
+    const vinylProjection = canvasForDisc(projectionSize,false);
+    const vinylPixels = vinylProjection.createImageData(projectionSize,projectionSize);
+    discBuffers.set(density, {projectionSize,textureSize,vinylTexture,vinylProjection,vinylPixels});
+  }
+  return discBuffers.get(density);
+}
 
 function drawVinylFace(cue, seconds, angle) {
  const pale = tint20(sleeveColor(cue), '#ffffff', .72);
@@ -425,6 +421,8 @@ function drawVinylFace(cue, seconds, angle) {
 }
 
 function renderTurn(index, seconds, phase, angle) {
+  const density = Math.min(3, Math.max(1, Math.ceil(C.canvas.width / 1280)));
+  const {projectionSize,textureSize,vinylTexture,vinylProjection,vinylPixels} = recordBuffers(density);
   const side = index % 2 ? -1 : 1;
   const lift = Math.sin(Math.PI * phase) ** 2;
   const yaw = side * Math.PI * smooth((phase-.08)/.84);
@@ -442,7 +440,7 @@ function renderTurn(index, seconds, phase, angle) {
   try {
     C.setTransform(1,0,0,1,0,0);
     C.clearRect(0,0,textureSize,textureSize);
-    C.setTransform(2,0,0,2,textureSize/2,textureSize/2);
+    C.setTransform(2*density,0,0,2*density,textureSize/2,textureSize/2);
     drawVinylFace(face,seconds,angle);
   } finally {
     C = view;
@@ -455,16 +453,16 @@ function renderTurn(index, seconds, phase, angle) {
   const originZ = -distance*cy*cx;
   const extent = projectionSize/2;
   const factor = focus/distance;
-  const limit = Math.min(extent,Math.ceil((radius+2)*factor*1.09));
+  const limit = Math.min(extent,Math.ceil((radius+2)*factor*1.09*density));
   const ink = sleeveColor(face).slice(1).match(/../g).map(v=>parseInt(v,16));
   const height = front ? -half : half;
   const thickness = Math.abs(originZ);
   for(let y=-limit;y<limit;y++) {
     for(let x=-limit;x<limit;x++) {
-      const dx=cy*(x+.5)-sy*focus;
-      const projectedZ=sy*(x+.5)+cy*focus;
-      const dy=cx*(y+.5)+sx*projectedZ;
-      const dz=-sx*(y+.5)+cx*projectedZ;
+      const dx=cy*(x+.5)/density-sy*focus;
+      const projectedZ=sy*(x+.5)/density+cy*focus;
+      const dy=cx*(y+.5)/density+sx*projectedZ;
+      const dz=-sx*(y+.5)/density+cx*projectedZ;
       const out=4*((y+extent)*projectionSize+x+extent);
       // Intersect the nearer face and map its UVs to live artwork.
       if(thickness>half && Math.abs(dz)>.001) {
@@ -472,8 +470,8 @@ function renderTurn(index, seconds, phase, angle) {
         const u=originX+t*dx, v=originY+t*dy;
         const rr=u*u+v*v;
         if(t>0 && rr<=radius*radius) {
-          const tx=Math.floor(textureSize/2+2*(front?u:-u));
-          const ty=Math.floor(textureSize/2+2*v);
+          const tx=Math.floor(textureSize/2+2*density*(front?u:-u));
+          const ty=Math.floor(textureSize/2+2*density*v);
           const src=4*(ty*textureSize+tx);
           const r=Math.sqrt(rr);
           const flare=Math.pow(Math.max(0,Math.cos(Math.atan2(v,u)*2+phase*6.2+.58)),15);
@@ -503,7 +501,7 @@ function renderTurn(index, seconds, phase, angle) {
   C.shadowOffsetX=10*lift;
   C.shadowOffsetY=15*lift;
   C.shadowBlur=16*lift;
-  C.drawImage(vinylProjection.canvas,-extent,-extent);
+  C.drawImage(vinylProjection.canvas,-extent/density,-extent/density,208,208);
   C.restore();
 }
 function discNeedle() {

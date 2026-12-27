@@ -4,6 +4,8 @@ let page='对局',show='live',atFrame=0,slot=4,pickLayer='clock',dirty=false,rol
 let undo=[],template,frameUrls,baseData;
 const options={turf:'涂地',zone:'区域',clam:'蛤蜊',tower:'推塔',fish:'鱼虎'};
 const verbs={dive:'潜墨',rise:'出墨',wall:'蹬墙',swim:'游动',roll:'滚行',fire:'开火',throw:'投掷',marker:'标记器',raiseRPG:'抬炮',launch:'出膛',shot:'小枪击倒',special:'大招击倒',roller:'滚筒击倒',carbon:'碳刷击倒',wide:'宽滚筒击倒',machine:'回旋泼桶击倒',range:'远距爆破枪击倒',blaster:'爆破枪击倒',saber:'刮水刀击倒',sub:'副武器击倒',snipe:'狙击倒'};
+const weapons = {shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',carbon:'碳刷',wide:'宽滚筒',machine:'回旋泼桶',range:'远距爆破枪',blaster:'爆破枪',saber:'刮水刀',snipe:'狙击'};
+const animatedMains = ['wide','carbon','machine','range'];
 const statuses={up:'在场',dead:'阵亡',ready:'就绪',active:'发动'};
 const captions={L:'我方队列',R:'敌方队列',clock:'时间',left:'左声谱',right:'右声谱',icon:'动作',dial:'大招盘',words:'歌词'};
 const kinds={relay:'赤金四叉',pressure:'墨压波',quad04:'四杀 04',relief:'浮雕掠光'};
@@ -80,7 +82,7 @@ function draw(){
  const output=vis.getContext('2d');
  output.setTransform(1,0,0,1,0,0);
  output.clearRect(0,0,vis.width,vis.height);
- output.drawImage(hud,0,0);
+ output.drawImage(hud, 0, 0, vis.width, hud.height * vis.width / hud.width);
  const l=P.layers.words,ctx=vis.getContext('2d'),track=prevOf(P.tracks,time),line=prevOf(P.lyrics,time);
  if(l.on){
   const word=track&&time<track.t+track.len?track.title+'    '+track.artist:line&&time<line.t+line.len?line.units.filter(u=>u[0]<=time-line.t+.000001).map(u=>u[1]).join(''):'';
@@ -160,7 +162,7 @@ function panel(){
   row(btn('当前帧切新局',()=>{
    if(time<=s.t||time>=s.end)return hint('当前位置已有切点。');
    edit(()=>{
-    const q=structuredClone(s);q.t=time;q.out=atFrame;q.k=1+Math.max(...P.scenes.map(r=>r.k));q.sourceId=0;q.sweeps=[];delete q.coverIndex;
+    const q=structuredClone(s);q.t=time;q.out=atFrame;q.k=1+Math.max(...P.scenes.map(r=>r.k));q.sourceId=0;q.sweeps=[];delete q.coverIndex;delete q.mainAction;
     s.end=time;q.players.forEach(player=>player.status='up');q.charge=0;q.score=[100,100];q.pen=[0,0];q.held=[0,0];q.spending=false;q.isQuad=false;q.carry=0;
     P.scenes.splice(number(),0,q);
     for(const e of P.events)if(e.t>=time&&e.t<q.end)e.k=q.k;
@@ -184,10 +186,26 @@ function panel(){
   for(const id of ['dive','rise','wall','roll','fire','throw','marker','launch','swim','raiseRPG'])g.append(btn(verbs[id],()=>point('action',id)));
   $('panel').append(g);
   title('看到本人通知，再加击倒');
-  const last=prevOf(local.filter(e=>e.count||e.v==='launch'||e.v==='fire'),time);let id=last?.v==='launch'?'special':last?.count?last.v:'shot';const source=select({shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',carbon:'碳刷',wide:'宽滚筒',machine:'回旋泼桶',range:'远距爆破枪',blaster:'爆破枪',saber:'刮水刀',snipe:'狙击'},id,v=>id=v);
+  const last = prevOf(local.filter(e => e.kind==='action' && (e.count || e.v==='launch' || Object.hasOwn(weapons,e.v))), time);
+  let id = last?.v === 'launch' ? 'special' : last?.v ?? s.mainAction ?? 'shot';
+  const source = select(weapons,id,value => { id=value; });
   const currentHit=local.find(e=>e.kind==='action'&&e.count&&Math.abs(e.t-time)<.000001);
   const total=numeric(1,99,currentHit?.count??Math.min(99,(prevOf(local.filter(e=>e.count&&e.t<time-.000001),time)?.count||s.carry||0)+1));
-  row(source,total,btn('写入',()=>point('action',id,0,+total.value),'accent'));
+  const recordAttack = () => {
+   if (currentHit) return hint('请先定位到出手帧。');
+   edit(() => {
+    const action = id==='special' ? 'launch' : id==='sub' ? 'throw' : id==='shot' ? 'fire' : id;
+    if (animatedMains.includes(id)) s.mainAction=id;
+    addPoint('action',action);
+    syncLyrics();
+   });
+  };
+  row(source, total, btn('写入',()=>edit(()=>{
+    if (animatedMains.includes(id)) s.mainAction=id;
+    addPoint('action',id,0,+total.value);
+    syncLyrics();
+  }),'accent'));
+  row(btn('记录出手',recordAttack), '出手帧选武器，通知帧再写入');
   const carry=numeric(0,3,s.carry??0);
   row('入镜已有',carry,btn('确认起数',()=>edit(()=>{
    s.carry=Math.min(3,Math.max(0,Math.trunc(+carry.value)||0));
@@ -200,7 +218,7 @@ function panel(){
   row(btn('本镜主武器原图',()=>replaceImage('nativeMain-'+s.k)),btn('还原',()=>restoreImage('nativeMain-'+s.k)));
   info('只承接已核实的同一波本人击倒。确认后按顺序重排本镜累计，起数不补音效。');
   info('图标和动作仍在补全。只用有权使用的非商用图片或 GIF。');
-  list(local.filter(e=>e.kind==='action'),e=>(verbs[e.v]||e.v)+(e.count?'  ×'+e.count:''))
+  list(local.filter(e=>e.kind==='action'),e=>((!e.count && Object.hasOwn(weapons,e.v)) ? weapons[e.v]+' · 出手' : verbs[e.v]||e.v)+(e.count?'  ×'+e.count:''))
  }else if(page==='大招'){
   title('外圈跟本局，中心换唱片');
   menu('显示',s,'dialStyle',{native:'本局原盘',vinyl:'唱盘与唱臂',redraw:'独立能量盘'});
@@ -317,13 +335,18 @@ async function post(route,body){
 async function deliver(){
  stop();
  dialog('导出到本地','MP4 含画面与音乐。透明 MOV 只有 HUD、歌词与已启用的签名。请保持窗口打开。');const type=select({film:'带声成片 MP4',alpha:'透明界面 MOV'},'film',()=>{});
+ const dimensions=node('p',hud.width+' × '+(P.source?.cleanHeight??720),'time');
+ $('explain').append(dimensions);
  const bar=node('progress');bar.max=P.ticks.length-1;
  const state=node('p');const run=btn('开始导出',async()=>{
   type.disabled=true;run.disabled=true;$('ok').disabled=true;let id;
   try{
    id=await post('begin',JSON.stringify(P));
-   for(let i=0;i<P.ticks.length-1;i+=10){
-    let group=[];for(let z=i;z<Math.min(i+10,P.ticks.length-1);z++)group.push(paint(z));
+   const count = P.ticks.length - 1;
+   const framesPerBatch = Math.max(1, Math.min(10, Math.floor(12000000 / (hud.width * hud.height * 4))));
+   for(let i = 0; i < count; i += framesPerBatch){
+    const group = [];
+    for(let z = i; z < Math.min(i + framesPerBatch, count); z++) group.push(paint(z));
     await post('batch/'+id,JSON.stringify(group));
     bar.value=i+group.length;state.textContent='界面　'+bar.value+' / '+bar.max
    }
@@ -402,6 +425,7 @@ function readEdits(data) {
   shot.sweeps = [];
   shot.isQuad = false;
   shot.carry = integer(source.carry ?? 0, 0, 3);
+  if (source.mainAction != null) shot.mainAction = pick(source.mainAction,animatedMains);
   return shot;
  });
  const events = listOf(data.events, 50000).map(event => {

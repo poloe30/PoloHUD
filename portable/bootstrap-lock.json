@@ -1,0 +1,54 @@
+{
+  "av": {
+    "file_count": 101,
+    "filename": "av-19.1.0-cp312-abi3-win_amd64.whl",
+    "sha256": "08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7",
+    "size": 30079904,
+    "source": "https://files.pythonhosted.org/packages/63/8f/2fde0455ca6da60fbb9a6f0e0d6b90f969ebd017207ffe83f4b5991513aa/av-19.1.0.tar.gz",
+    "tree_sha256": "b435aa287ae9a98959a95cf588dd34feed9354f91894ef7b629df14abc3573a5",
+    "url": "https://files.pythonhosted.org/packages/6b/d0/e684dc38aa450adc3734d3fd757d331728a90cb3e14812199ab874b7ed5d/av-19.1.0-cp312-abi3-win_amd64.whl",
+    "version": "19.1.0"
+  },
+  "imageio-ffmpeg": {
+    "exe": "imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe",
+    "exe_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+    "filename": "imageio_ffmpeg-0.8.2-py3-none-win_amd64.whl",
+    "licence": "imageio_ffmpeg-0.8.2.dist-info/licenses/LICENSE",
+    "licence_sha256": "eca73421d0c905a92e952a553d4d58919c5a507c2c2c76e3c0cf9ba408c299e4",
+    "sha256": "c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7",
+    "size": 38893844,
+    "source": "https://files.pythonhosted.org/packages/ee/2c/33984d8484293367e34c810e8c871559c48ca8bdb2e1ad153326ad0efcb9/imageio_ffmpeg-0.8.2.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/d9/07/73b19acba7237928a8199c5526d9370b842bf51db457c4cbe835d7d2b9cd/imageio_ffmpeg-0.8.2-py3-none-win_amd64.whl",
+    "version": "0.8.2"
+  },
+  "numpy": {
+    "file_count": 945,
+    "filename": "numpy-2.5.5-cp314-cp314-win_amd64.whl",
+    "sha256": "20145b11776d2f7570cd61351b156a51d3a341822282095baa819d87272bc710",
+    "size": 12710543,
+    "source": "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz",
+    "tree_sha256": "6b69625f3b2dc689f521967551b742d072f850e2dd346e31181d93b1d69fcbe1",
+    "url": "https://files.pythonhosted.org/packages/74/e2/494516771374b43060c1b778b371cba53d576abd3aee1275eecd73896e3b/numpy-2.5.5-cp314-cp314-win_amd64.whl",
+    "version": "2.5.5"
+  },
+  "opencv-python-headless": {
+    "file_count": 47,
+    "filename": "opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "sha256": "2fd11ce2e88feb28869ad5762a31546ce0062e7c55c130c425ccd3918a19e4fa",
+    "size": 47789463,
+    "source": "https://files.pythonhosted.org/packages/6b/51/33b8c7255f3bdd920d6238aa478faf1e2136d5a51f17d826c13902ca7195/opencv_python_headless-5.1.0.95.tar.gz",
+    "tree_sha256": "b982020ae4809904e2abd5fa8ee1388ab0621fb3e090e5b176216db23344710f",
+    "url": "https://files.pythonhosted.org/packages/26/d1/a52c8d8e1cecf86725930170dfba1c7c1f59674ac8f131e96583aa41433d/opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "version": "5.1.0.95"
+  },
+  "pillow": {
+    "file_count": 117,
+    "filename": "pillow-13.0.0-cp314-cp314-win_amd64.whl",
+    "sha256": "f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a",
+    "size": 7281830,
+    "source": "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz",
+    "tree_sha256": "1b445c3313656573a1ed79fb75c6b20577f354690ed2d58123a170487a3ac70a",
+    "url": "https://files.pythonhosted.org/packages/50/e2/7ad17747517e4c813dca78257d6bb593466f8231baf1384bc98d92745edb/pillow-13.0.0-cp314-cp314-win_amd64.whl",
+    "version": "13.0.0"
+  }
+}

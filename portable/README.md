@@ -1,26 +1,34 @@
-# Windows x64 portable build
+# PoloHUD 36 · Windows x64 public archive
 
-Use Python 3.11 or later on Windows x64 to make the archive. The computer running the final application only needs Windows x64 and a compatible local browser. The runtime uses Python 3.14.11 from the Python Software Foundation and FFmpeg 9.0.2 Essentials carried by the imageio-ffmpeg wheel. All runtime packages are extracted from prebuilt archives with SHA-256 validation. The builder uses only the Python standard library.
-
-From the repository root, choose an empty output path that does not exist yet. Keep cache and output outside the source directory.
+Use Python 3.11 or newer on a Windows x64 **build** computer. For a public release use the following command from the repository root. Choose a new destination outside both the source and the cache.
 
 ```bat
-python -B portable/build.py --source . --cache ..\runtime-cache --output ..\build-1
+python -B portable/public_build.py --source . --cache ..\runtime-cache --output ..\release-36
 ```
 
-For an offline build after populating the cache, use a fresh destination.
+Add `--offline` when the official CPython embeddable ZIP is already in the build cache. The output contains the folder `PoloHUD`, `PoloHUD-36-Windows-x64.zip` and its SHA-256 file. Publish the original ZIP and its digest. Keep any directory used to launch the tool private.
 
-```bat
-python -B portable/build.py --source . --cache ..\runtime-cache --output ..\build-2 --offline
-```
+## First run on the player's computer
 
-The output contains a ready-to-use PoloHUD directory, PoloHUD-35.1-Windows-x64.zip and its SHA-256 file. The archive is generated exclusively from the application manifest, the approved documentation paths, the dependency locks and the static launchers. The SHA256SUMS.txt inside the package can help diagnose damaged files after unpacking.
+Extract the ZIP into a new, writable directory and open `开始使用.cmd`. The first run needs an internet connection. Setup requests five Windows x64 wheels from `files.pythonhosted.org` over HTTPS, checks each against its pinned SHA-256, and installs only app-local files. Approximately 137 MB of downloads become about 362 MB of installed files including the embedded interpreter. Video projects and exports require extra space.
 
-The release builder verifies Python path isolation and checks H.264, ProRes and AAC encoders. Check the ZIP and validate it by opening the first-run launcher, importing a short sample, and exporting both MP4 and transparent MOV before publishing a build.
+Each downloaded wheel is verified in memory before extraction. Setup checks the installed file names and bytes again on later launches. The network request contains only the public component URL and the application version in its user-agent. Media selection happens after setup. No pip, system Python, system FFmpeg or administrator privileges are required.
 
-## Updating dependencies
+- Concurrent launches wait for the first setup process to finish.
+- On interrupted downloads, setup retries twice. Completed components are reused on the next attempt.
+- Component folders under construction have unique temporary names. They become importable only after successful verification. Interruption can leave a temporary folder behind.
+- If integrity verification fails, obtain the official release and extract to a fresh folder. Preserve any existing sessions separately.
+- After setup, test offline readiness with `runtime\python.exe -I -B runtime\bootstrap.py --offline` from the extracted folder.
+- For verification, `SHA256SUMS.txt` covers the original archive contents. The pinned post-install metadata lives in `runtime/bootstrap-lock.json`.
 
-- Review Python.org, PyPI metadata, upstream release notes and security advisories before replacing package versions and SHA-256 values in packages.json. Update ../requirements-windows-py314.lock to match. The latter records the source wheel versions. The archive builder also verifies the SHA-256 of ffmpeg.exe against the [imageio-ffmpeg upstream build manifest](https://github.com/imageio/imageio-ffmpeg/blob/v0.8.2/tools/ffmpeg-sources.json).
-- Keep sources.json, licenses/ and NOTICES.md synchronized with actual vendor builds. Review each linked library's redistributable terms. This project includes FFmpeg source and PyAV build scripts together with corresponding upstream URLs for third-party libraries.
-- Keep the exclusion of the unused Pillow ImageMath extension until upgrading to a release resolving GHSA-rr9w-vmjp-9cg9. The portable build deliberately leaves this module out. A regular pip install of Pillow from the wheel would still include it. The optional OpenCV FFmpeg video plugin is also excluded because the application uses PyAV for video.
-- The official Python executable is signed by the Python Software Foundation. The separate FFmpeg binary and the application are not Authenticode signed. Hash verification requires a trusted reference hash.
+## Release maintenance
+
+- Read [PUBLIC-NOTICES.md](PUBLIC-NOTICES.md). Keep CPython's original license file, Python.org's official download digest in `packages.json`, and a summary of the module-path modification. The [PSF terms](https://docs.python.org/3.14/license.html) apply to the embedded interpreter.
+- Synchronize the four Python library wheels, ImageIO FFmpeg, the exact upstream archive hashes, the hash of the extracted FFmpeg executable, file counts, and directory digests in `bootstrap-lock.json` with `packages.json`. Regenerate the digest in `bootstrap.py` after reviewing lock changes. The lock hash uses UTF-8 with LF endings.
+- Keep the exclusion of the unused Pillow ImageMath extension until upgrading past GHSA-rr9w-vmjp-9cg9. The optional OpenCV video plugin is also excluded. A regular pip installation of the upstream wheels has a different file set.
+- Python's executable has a Python Software Foundation signature. The downloaded FFmpeg executable and PoloHUD launchers do not carry an Authenticode publisher signature. Verify the ZIP with its trusted release digest.
+- Validate each release from a fresh extraction. Exercise the first run with native file selection, a second offline launch, and MP4 and MOV export. Confirm the documentation and the source files match the release tag.
+
+## Historical local build
+
+`portable/build.py` creates the older all-in-one development build for isolated internal testing. Its embedded wheel binaries, vendor notices and source archives differ from the v36 public ZIP. Keep its output local. Use `portable/public_build.py` for all v36 public release assets.

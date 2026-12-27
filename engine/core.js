@@ -158,7 +158,16 @@ const hud=document.getElementById('canvas');
 hud.getContext('2d',{willReadFrequently:true});
 $('display')?.getContext('2d',{willReadFrequently:true});
 async function boot(){
- await use(await (await fetch('project.json')).json());
+ const project = await (await fetch('project.json')).json();
+ const width = project.source?.cleanWidth ?? 1280;
+ const height = project.source?.cleanHeight ?? 720;
+ if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 ||
+     width > 3840 || height % 2 || width * 9 !== height * 16) {
+   throw Error('工程底片的分辨率无效。');
+ }
+ hud.width = width;
+ hud.height = Math.round(width * 280 / 1280);
+ await use(project);
  window.isReady=true;
 }
 function paint(i){

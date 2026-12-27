@@ -1,4 +1,4 @@
-"""Local reproduction of three ALIBI 34 compositing passes. BGR, 1920 × 1080.
+"""Three compositing passes in normalized 16:9 coordinates, rendered at plate size.
 
 elapsed_seconds is relative to the confirmed wipe cue. Negative offsets reproduce
 the original lead-in. Apply only to an edited event that has been verified.
@@ -26,8 +26,9 @@ def _frame_number(style, elapsed):
 
 
 def _validate(frame):
-    if frame.shape != (1080, 1920, 3) or frame.dtype != np.uint8:
-        raise ValueError("Expected 1920×1080 uint8 BGR.")
+    if (frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8
+            or frame.shape[0]*16 != frame.shape[1]*9):
+        raise ValueError("Expected 16:9 uint8 BGR.")
 
 
 # Extracted from full32/impact/lift32.py. This standalone branch does not
@@ -83,7 +84,10 @@ def init():
  return True
 
 def droplet(im,x,y,diam,hue,k,ph,squash):
- r=min(52,max(3,int(diam)))
+ height,width = im.shape[:2]
+ scale = width/1920
+ x, y = x*scale, y*scale
+ r = max(1,round(min(52,max(3,int(diam)))*scale))
  alpha,sun,rim,shade,under=kernel(r)
  # Inherited local ink colour; bright underside from transmitted environment.
  dye=np.float32(hue)[None,None,:]*shade[:,:,None]
@@ -93,7 +97,7 @@ def droplet(im,x,y,diam,hue,k,ph,squash):
  if h!=d:
   dye=up(dye,(d,h));alpha=up(alpha,(d,h))
  l=round(x)-r;t=round(y)-h//2
- if l<0 or l+d>1920 or t<238 or t+h>=1079:return
+ if l<0 or l+d>width or t<238*scale or t+h>=height:return
  tile=im[t:t+h,l:l+d]
  dye+=np.float32(tile[::-1,::-1])*.06
  tile[:]=lerp(tile,dye,alpha*k)
@@ -117,7 +121,13 @@ def wipe(im,f):
  d0=np.clip(nx*35.-vx*.11*slope,-69,69)
  d1=np.clip(ny*38.-vy*.17*slope,-66,66)
  k=load(f,[316,0,325,-.026,334,.075,344,-.024,360,.007,383,0])
- coords=up(np.dstack(((gx+d0+vx*(k*safe6))*2.,(gy+d1+vy*(k*safe6))*2.)))+.5
+ height,width = im.shape[:2]
+ # Evaluate the wave on its original 960×540 field. Sample the actual frame
+ # directly so protected pixels and areas outside the wave stay registered.
+ coords = up(np.dstack((d0+vx*k*safe6,d1+vy*k*safe6)), (width,height))
+ coords *= width/960.
+ coords[:,:,0] += np.arange(width,dtype=np.float32)
+ coords[:,:,1] += np.arange(height,dtype=np.float32)[:,None]
  out=cv2.remap(im,coords,None,1,borderMode=2)
  if age>0.001:
   # Specular ink skin and shadow under the moving crest.
@@ -125,7 +135,7 @@ def wipe(im,f):
   low=np.clip(ny*3.6+nx*1.23,0.,.72)*strength*safe6
   lift=np.float32([132.,139.,148.])*hl[:,:,None]
   recess=low[:,:,None]*tiny*.34
-  shine=up(np.clip(128+lift-recess,0,255).astype('uint8'))
+  shine=up(np.clip(128+lift-recess,0,255).astype('uint8'), (width,height))
   out=cv2.addWeighted(out,1.,shine,1.,-128)
  # A short weightless pause at the point of impact. Free-falling drops are rendered as wet volumes.
  for z,(ox,oy),dx,dy,s,b,q in speck:
@@ -156,10 +166,12 @@ def _relief(im, f):
         return im
     gain = win(f, 244, 258, 330, 466)
     frame = im.copy()
-    middle = frame[300:886]
+    scale = frame.shape[1] / 1920
+    middle = frame[round(300*scale):round(886*scale)]
     gray = cv2.cvtColor(middle, cv2.COLOR_BGR2GRAY)
-    protect = np.clip((gray.astype(float) - 108) / 105, 0, 1)
-    y, x = np.ogrid[:586, :1920]
+    protect = np.clip((gray.astype(np.float32) - 108) / 105, 0, 1)
+    y, x = np.ogrid[:middle.shape[0], :middle.shape[1]]
+    y, x = y.astype(np.float32)/scale, x.astype(np.float32)/scale
     sweep = np.clip(8 * (.09 + (f - 244) / 186 - x / 1970), 0, 1)
     grad = cv2.Sobel(gray, cv2.CV_32F, 1, 0) + cv2.Sobel(gray, cv2.CV_32F, 0, 1)
     metal = cv2.applyColorMap(np.uint8(np.clip(110 + .48 * grad, 0, 255)), cv2.COLORMAP_OCEAN)
@@ -213,12 +225,26 @@ def _quad04(frame, elapsed):
     retract = sm((phase-.14)/.37)
     size = .89+.18*(1-phase)**3-.54*retract
     # Crop to the active pixels. The right side is untouched after retraction.
-    width = 1920 if retract < 1.0 else 972
-    top, bottom = 86, 972
+    scale = frame.shape[1] / 1920
+    width = frame.shape[1] if retract < 1.0 else round(972*scale)
+    top, bottom = round(86*scale), round(972*scale)
+    output = frame.copy()
+    # Bound scratch memory on 4K frames. A one-pixel halo supplies Sobel
+    # neighbors, so introducing row bands produces no seams in the wire floor.
+    for start in range(top, bottom, 256):
+        stop = min(start + 256, bottom)
+        row0, row1 = max(top,start-1), min(bottom,stop+1)
+        band = _aperture_band(frame, row0, row1, width, phase, yaw, retract, size, opacity)
+        output[start:stop,:width] = band[start-row0:stop-row0]
+    return output
+
+
+def _aperture_band(frame, top, bottom, width, phase, yaw, retract, size, opacity):
     roi = frame[top:bottom,:width]
     h,w = roi.shape[:2]
-    u = (np.arange(w,dtype='f4')[None,:]+.5)/1920
-    v = (np.arange(top,bottom,dtype='f4')[:,None]+.5)/1080
+    full_height,full_width = frame.shape[:2]
+    u = (np.arange(w,dtype='f4')[None,:]+.5)/full_width
+    v = (np.arange(top,bottom,dtype='f4')[:,None]+.5)/full_height
     px = (u-.5)*1.77778
     py = v-.5
     angle = .048*(1-2*phase)
@@ -288,8 +314,8 @@ def _quad04(frame, elapsed):
         iy,ix=np.nonzero(ring<0)
         if not iy.size:continue
         sign=np.sign(vx[iy,ix]+vy[iy,ix])
-        tx=np.clip(ix+sign*.014*1920,0,1919).astype('f4')[:,None]
-        ty=np.clip(iy+top+sign*.022*1080,0,1079).astype('f4')[:,None]
+        tx=np.clip(ix+sign*.014*full_width,0,full_width-1).astype('f4')[:,None]
+        ty=np.clip(iy+top+sign*.022*full_height,0,full_height-1).astype('f4')[:,None]
         block=(-len(tx))%384
         tx=np.pad(tx.ravel(),(0,block)).reshape(-1,384)
         ty=np.pad(ty.ravel(),(0,block)).reshape(-1,384)
@@ -302,19 +328,16 @@ def _quad04(frame, elapsed):
     protect=1-_smooth(.286,.41,np.abs(v-.49))
     keep=1-_smooth(.30,.52,np.sqrt(((px+.525)*.92)**2+((py-.026)*1.49)**2))
     mask=opacity*protect*(1-lettering)*(1+(keep-1)*retract)
-    output=frame.copy()
-    output[top:bottom,:width]=lerp(roi,result*255,mask)
-    return output
+    return lerp(roi,result*255,mask)
 
 
-def apply(frame_bgr_1920x1080, style, elapsed_seconds):
+def apply(frame, style, elapsed_seconds):
     """Return the rendered BGR frame without modifying the supplied frame.
 
     Style is pressure, quad04 (a verified personal quad only), or relief.
     Zero means the original wipe sweep. Call with the true elapsed time,
     including the confirmed lead-in if the sequence has been reviewed.
     """
-    frame=frame_bgr_1920x1080
     _validate(frame)
     if style not in WINDOWS:
         raise ValueError("Expected pressure, quad04, or relief")

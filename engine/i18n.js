@@ -6,6 +6,10 @@
   const originalText = new WeakMap();
   const placeholders = new WeakMap();
   const terms = new Map([
+    ['记录出手', ['記錄出手', 'Mark attack', '攻撃開始']],
+    ['请先定位到出手帧。', ['請先移至出手影格。','Go to the attack frame first.','攻撃開始のフレームを選んでください。']],
+    ['出手帧选武器，通知帧再写入', ['出手時選武器，通知出現再寫入','Mark the splat when the notice appears.','撃破通知の時点で記録します。']],
+    ['出手', ['出手','Attack','攻撃開始']],
     ["宽滚筒", ["寬滾筒", "Big Swig Roller", "ワイドローラー"]],
     ["回旋泼桶", ["迴旋潑桶", "Sloshing Machine", "スクリュースロッシャー"]],
     ["远距爆破枪", ["遠距爆破槍", "Range Blaster", "ロングブラスター"]],

@@ -59,6 +59,12 @@ def encode_picture(source, target):
         stream = reader.streams.video[0]
         sar = stream.sample_aspect_ratio or Fraction(1)
         require(9 * stream.width * sar == 16 * stream.height, '需要横向 16:9 的游戏录像。')
+        # Normalize anamorphic clips to square pixels at their original height.
+        width = stream.width if sar == 1 else round(stream.height * 16 / 9)
+        height = stream.height
+        require(width % 2 == 0 and height % 2 == 0 and width * 9 == height * 16,
+                '需要偶数宽高的横向 16:9 录像。')
+        require(0 < width <= 3840, '当前支持 4K UHD（3840×2160）以内的 16:9 录像。')
         rate = Fraction(stream.guessed_rate or stream.average_rate or 120)
         source_tb = Fraction(stream.time_base)
         # Preserve each relative timestamp exactly in clean.mp4. The compositing
@@ -73,13 +79,15 @@ def encode_picture(source, target):
         options = {'video_track_timescale': str(scale), 'movie_timescale': str(scale), 'movflags': '+faststart'}
         with av.open(str(target), 'w', format='mp4', options=options) as output:
             dest = output.add_stream('libx264', rate=rate)
-            dest.width = 1280
-            dest.height = 720
+            dest.width = width
+            dest.codec_context.sample_aspect_ratio = Fraction(1, 1)
+            dest.height = height
             dest.pix_fmt = 'yuv420p'
             dest.time_base = dest.codec_context.time_base = video_tb
             dest.codec_context.max_b_frames = 0
             dest.gop_size = max(1, min(120, round(rate)))
-            dest.options = {'crf': '17', 'preset': 'veryfast', 'bf': '0', 'threads': '4'}
+            dest.options = {'crf': '16', 'preset': 'veryfast', 'bf': '0', 'threads': '4',
+                            'rc-lookahead': '4'}
 
             def submit(packets):
                 nonlocal pending
@@ -97,7 +105,9 @@ def encode_picture(source, target):
                 require(not getattr(frame, 'rotation', 0), '请先校正录像的显示旋转。')
                 raw_pts.append(frame.pts)
                 last_duration = getattr(frame, 'duration', None)
-                image = frame.reformat(width=1280, height=720, format='yuv420p', interpolation='LANCZOS')
+                require((frame.width, frame.height) == (stream.width, stream.height),
+                        '请先将分辨率中途改变的素材剪成单独文件。')
+                image = frame.reformat(width=width, height=height, format='yuv420p', interpolation='LANCZOS')
                 image.time_base = video_tb
                 image.pts = (raw_pts[-1] - raw_pts[0]) * source_tb.numerator
                 image.pict_type = av.video.frame.PictureType.NONE
@@ -122,11 +132,13 @@ def encode_picture(source, target):
         ticks = [round((p - pts[0]) * source_tb * RATE) for p in pts]
         require(all(a < b for a, b in zip(ticks, ticks[1:])), '源时间间距过短，当前项目无法保留所有帧。')
         metadata = dict(width=stream.width, height=stream.height, frameCount=len(raw_pts),
+                        cleanWidth=width, cleanHeight=height,
                         timeBase=str(source_tb), pts=raw_pts, endPts=end, nominalRate=str(rate),
                         constantIntervals=len(set(np.diff(raw_pts).tolist())) <= 1)
     with av.open(str(target)) as check:
         require(len(check.streams) == 1 and check.streams.video, '底片必须是单路无声视频。')
         video = check.streams.video[0]
+        require((video.width, video.height) == (width, height), '底片分辨率不符。')
         require(video.duration * video.time_base == (end - pts[0]) * source_tb, '重编码后视频时长不符。')
         packets = [packet.pts for packet in check.demux(video) if packet.pts is not None]
         require(len(packets) == len(raw_pts), '重编码后视频帧数不符。')

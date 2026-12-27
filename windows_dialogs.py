@@ -42,7 +42,7 @@ def ask():
                   "是　匯入新影片\n否　開啟上次影片\n取消　離開",
                   "はい　新しい動画を読み込む\nいいえ　前回の動画を開く\nキャンセル　終了",
                   "Yes    Import a new recording\nNo     Open the last project\nCancel    Exit")
-    answer = user.MessageBoxW(kernel.GetConsoleWindow(), question, "PoloHUD 35", 0x10023)
+    answer = user.MessageBoxW(kernel.GetConsoleWindow(), question, "PoloHUD 36", 0x10023)
     if answer not in (6, 7):
         raise SystemExit(0)
     return "import" if answer == 6 else "open"
@@ -60,7 +60,7 @@ def choose_files():
         spec.index = 1
         spec.filter = label + "\0" + extensions + "\0\0"
         spec.directory = folder
-        spec.title = "PoloHUD 35   ·   " + title
+        spec.title = "PoloHUD 36   ·   " + title
         # Existing local file, Explorer dialog, no working-directory or recent list changes.
         spec.flags = 0x80000 | 0x1000 | 0x800 | 0x8 | 0x02000000 | 0x4
         if not dialogs.GetOpenFileNameW(ctypes.byref(spec)):

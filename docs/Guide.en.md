@@ -1,6 +1,10 @@
-# PoloHUD 35.1 · From your recording to a finished overlay
+# PoloHUD 36 · From your recording to a finished overlay
 
-**Noncommercial use only.** Some main, sub, special and action icons are pending. Five tutorial shark-cat GIFs by Weibo artist **yogin幺了个菁**, used by polo for a noncommercial demonstration. Verify rights before using GIFs. Contact polo through Issues about rights concerns. We recommend your usual trusted local agent for marking and checking clips. Different covers lift and flip the whole record. For a verified ongoing streak set Prior splats before recording new notifications. One prior plus three new splats gives four.
+Noncommercial use only. Version 36 uses original demo art. See the credits for previous media and contact polo about any rights issue for prompt removal.
+
+Choose your weapon and click **Mark attack** as the swing or shot begins. Log the splat at the personal notification. A single swing can produce two results. Verify any carried count in the full recording. More weapons, personal clam possession, Rainmaker and OBS are on the roadmap.
+
+[ROADMAP](../ROADMAP.md)
 
 Clip 4 in this tutorial carries in one verified splat. Log 2, 3 and 4. Clips 9, 14 and 16 below refer to the older 16-clip demo only.
 
@@ -10,7 +14,7 @@ Clip 4 in this tutorial carries in one verified splat. Log 2, 3 and 4. Clips 9, 
 
 ## 1. Open a clip
 
-Download **PoloHUD-35.1-Windows-x64.zip** under [Release assets](https://github.com/poloe30/PoloHUD/releases/tag/v35.1.0). Extract the whole folder onto a local drive where you can save files. It includes Python, FFmpeg and the required libraries. The separate Source code archive is for development.
+Download **PoloHUD-36-Windows-x64.zip** · The first launch downloads and verifies about 137 MB from PyPI. Later sessions work offline. Extract the complete ZIP to a writable local folder.
 
 Double-click `开始使用.cmd`. On later launches choose **Yes** to import a new recording or **No** to reopen the last one. The three file pickers follow your Windows display language.
 
@@ -54,7 +58,7 @@ For example, a Clam Blitz screen may show 80 and 59 remaining, penalties of 10 a
 - **Teams**. Set the status at the cut. Click **Ready** on the first visible sparkle, **Use special** on activation and **Active** on respawn. Each slot has its own markers. A replacement image affects the same slot throughout the project.
 - **Actions**. Mark a dive, roll, wall jump, throw or launch when it starts. Keep the splat count through a weapon change in the same clip.
 - **Special**. Select **Custom gauge** to choose a sub and a special. Set charge at changes, then use **Full**, **Use special** and **Empty** when each state appears. If the special is already active, start with its actual remaining charge.
-- **Layers**. **HUD scale** changes the whole overlay. Select **Lyrics** and drag **Vertical** to move only the words. **Reset** returns the layer to its starting position. The turntable and arm move together. The top overlay is exported in the first 280 pixels, so check for clipping after moving elements.
+- **Layers**. **HUD scale** changes the whole overlay. Select **Lyrics** and drag **Vertical** to move only the words. **Reset** returns the layer to its starting position. The turntable and arm move together. The top overlay is exported in the top 38.9% of the frame, so check for clipping after moving elements.
 - For a signature, add a transparent `input/sign.png` to the active session, then click **Show signature**. Check the lower-left D-pad bar in the export.
 
 ### Switch between two GIFs
@@ -100,7 +104,7 @@ Click **Export**, choose a format and click **Start export**. Leave the window o
 - **PoloHUD.mp4** includes footage, sound, HUD and full-screen effects. Click **View export** to review.
 - **PoloHUD.mov** is a silent transparent ProRes 4444 overlay for your editor. Place it above the original, starting on the same frame. It carries the HUD, lyrics and enabled signature. Full-screen color effects require the MP4.
 
-Both outputs are 1280×720. Allow space for intermediate files and the transparent layer. Use a short trial to check alignment and file size.
+Both MP4 and transparent MOV match the new 16:9 source up to 3840×2160. Reimport original footage to recover resolution for legacy 720p projects. Files are in `sessions/<session>/export/<export>/`.
 
 ## 8. Optional local agent
 

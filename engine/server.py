@@ -18,6 +18,8 @@ ENGINE = Path(__file__).resolve().parent
 ROOT = ENGINE.parent
 if sys.flags.isolated:
     sys.path.insert(0, str(ENGINE))
+from geometry import output_size, overlay_height, strip_limit
+
 SESSION = re.compile(r'\d{8}-\d{6}-\d{6}')
 ASSETS = {'index.html', 'studio.css', 'agent.txt'}
 ASSETS.update(p.relative_to(ENGINE).as_posix() for p in ENGINE.rglob('*.js'))
@@ -169,12 +171,13 @@ class Handler(BaseHTTPRequestHandler):
         if route == 'begin':
             original = json.loads(trusted_path(root,'project.json').read_text('utf8'))
             validate_project(json.loads(data), original)
+            width, _ = output_size(original)
             key = secrets.token_hex(6)
             folder = trusted_path(root,'export/'+key)
             folder.mkdir(parents=True, exist_ok=False)
             with (folder/'project.json').open('xb') as fh:
                 fh.write(data)
-            jobs[key] = {'folder': folder, 'left': len(original['ticks'])-1}
+            jobs[key] = {'folder': folder, 'left': len(original['ticks'])-1, 'width': width}
             return key
         action, key = route.split('/')
         if key not in jobs:
@@ -190,10 +193,13 @@ class Handler(BaseHTTPRequestHandler):
             rows = json.loads(data)
             if not 1 <= len(rows) <= min(10, job['left']):
                 raise ValueError('Invalid frame count')
+            width = job['width']
+            dimensions = struct.pack('>II', width, overlay_height(width))
+            limit = strip_limit(width)
             blocks = []
             for row in rows:
                 frame = base64.b64decode(row,validate=True)
-                if len(frame) > 2000000 or frame[:8]!=b'\x89PNG\r\n\x1a\n' or frame[16:24]!=struct.pack('>II',1280,280):
+                if len(frame) > limit or frame[:8]!=b'\x89PNG\r\n\x1a\n' or frame[16:24]!=dimensions:
                     raise ValueError('HUD 尺寸不正确')
                 blocks.append(struct.pack('<I',len(frame))+frame)
             with seq.open('ab') as fh:

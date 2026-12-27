@@ -1,9 +1,9 @@
 # PoloHUD 安全说明 · Security
 
-建议使用最新的 Windows x64 便携包。请从本仓库的 Releases 获取 ZIP 和同名 .sha256 文件。用 PowerShell 在下载目录核对摘要。
+首次启动仅从 PyPI 文件服务下载锁定的运行组件，逐个比对 SHA-256。请保留完整目录。电脑已有本机视频服务在运行时，应尽快完成工作并关闭窗口。建议使用最新的 Windows x64 便携包。请从本仓库的 Releases 获取 ZIP 和同名 .sha256 文件。用 PowerShell 在下载目录核对摘要。
 
 ```powershell
-Get-FileHash -LiteralPath .\PoloHUD-35.1-Windows-x64.zip -Algorithm SHA256
+Get-FileHash -LiteralPath .\PoloHUD-36-Windows-x64.zip -Algorithm SHA256
 ```
 
 - 便携版使用随包提供的独立运行时，普通用户权限即可运行。下载包未使用个人发布者证书签名。若系统拦截，请核对下载来源、校验值和本机安全提示，保留系统防护。

@@ -11,11 +11,7 @@ import cv2
 import numpy as np
 
 import compose
-
-
-WIDTH, HEIGHT = 1280, 720
-REFERENCE = 1920
-SCALE = WIDTH / REFERENCE
+from geometry import output_size, overlay_height, strip_limit
 PNG_START = b'\x89PNG\r\n\x1a\n'
 APP = Path.cwd().resolve()
 
@@ -50,8 +46,9 @@ def _over(dst, premult, origin_x, origin_y):
     x0 = round(origin_x - premult.shape[1] / 2)
     y0 = round(origin_y - premult.shape[0] / 2)
     left, top = max(0,x0), max(0,y0)
-    right = min(WIDTH, x0 + premult.shape[1])
-    bottom = min(HEIGHT, y0 + premult.shape[0])
+    height, width = dst.shape[:2]
+    right = min(width, x0 + premult.shape[1])
+    bottom = min(height, y0 + premult.shape[0])
     if left >= right or top >= bottom:
         return
     foreground = premult[top-y0:bottom-y0,left-x0:right-x0]
@@ -78,21 +75,16 @@ def _place(canvas, sprite, x, y, v=1, zoom=1, angle=0):
         matrix = cv2.getRotationMatrix2D((w/2,h/2),angle,1)
         matrix[:,2] += [10,w*.25]
         pic = cv2.warpAffine(pic,matrix,(w+20,h+int(w*.5)),flags=cv2.INTER_LINEAR)
-    pic = cv2.resize(pic,(max(1,round(pic.shape[1]*SCALE)),max(1,round(pic.shape[0]*SCALE))),
-                     interpolation=cv2.INTER_AREA)
     pic[:,:,3] = np.clip(pic[:,:,3],0,1)
-    _over(canvas,pic,x*SCALE,y*SCALE)
+    _over(canvas,pic,x,y)
 
 
 def _signature(mask, canvas, scene, t):
-    # Same phase, team color and reference dimensions as compose.put_signature.
-    ink = np.asarray(list(bytes.fromhex(scene['color'][0][1:]))[::-1],np.float32)
-    wave = (.5+.5*np.sin(np.arange(46)*.09-t*3))[None,:,None]
-    color = (.75+.18*wave)*255 + (.25-.18*wave)*ink
-    img = np.empty((21,46,4),np.float32)
-    img[:,:,:3] = color*mask
-    img[:,:,3:4] = mask
-    _over(canvas,cv2.resize(img,(31,14),interpolation=cv2.INTER_AREA),100*SCALE,974.5*SCALE)
+    left, top, width, height = compose.signature_box(canvas.shape[1], canvas.shape[0])
+    stamp = np.empty((height, width, 4), dtype=np.float32)
+    stamp[:, :, :3] = compose.signature_color(scene, t, width) * mask
+    stamp[:, :, 3:4] = mask
+    _over(canvas, stamp, left + width / 2, top + height / 2)
 
 
 def _source_for_signature(stack, project, count):
@@ -103,41 +95,38 @@ def _source_for_signature(stack, project, count):
         raise FileNotFoundError('启用签名时需要 input/clean.mp4 核对十字键是否显示。')
     clip = stack.enter_context(av.open(str(file)))
     stream = clip.streams.video[0]
+    if (stream.width, stream.height) != output_size(project):
+        raise ValueError('底片尺寸与工程不符。')
     if stream.frames and stream.frames != count:
         raise ValueError('核对签名用的底片帧数与工程不匹配。')
     stream.thread_type = 'AUTO'
     stream.codec_context.thread_count = 3
     compose.signature.cache_clear()
-    return compose.signature(), clip.decode(stream)
+    return compose.signature(*output_size(project)), clip.decode(stream)
 
 
 def _has_bar(iterator, timestamp):
     frame = next(iterator,None)
     if frame is None or frame.is_corrupt or round(frame.pts*frame.time_base*48000) != timestamp:
         raise ValueError('核对签名时，底片和工程未对齐。')
-    # Crop the original preview first. Source coordinates are exact multiples of the 3:2 scale.
     bgr = frame.to_ndarray(format='bgr24')
-    if bgr.shape[:2] == (720,1280):
-        patch = cv2.resize(bgr[640:660,48:86],(57,30),interpolation=cv2.INTER_LINEAR)
-        roi = patch[4:25,5:51]
-    else:
-        roi = cv2.resize(bgr,(1920,1080),interpolation=cv2.INTER_LINEAR)[964:985,77:123]
-    return (roi.max(2)<118).mean() > .61
+    return compose.has_signature_bar(bgr)
 
 
-def _next_strip(stream, index):
+def _next_strip(stream, index, width):
+    height = overlay_height(width)
     header = stream.read(4)
     if len(header) != 4:
         raise ValueError(f'第 {index} 帧缺少图层长度。')
     size = struct.unpack('<I',header)[0]
-    if not 33 <= size <= 48000000:
+    if not 33 <= size <= strip_limit(width):
         raise ValueError(f'第 {index} 帧图层大小异常。')
     encoded = stream.read(size)
     if (len(encoded) != size or not encoded.startswith(PNG_START)
-            or struct.unpack('>II',encoded[16:24]) != (WIDTH,280)):
-        raise ValueError(f'第 {index} 帧应为 1280×280 的 PNG。')
+            or struct.unpack('>II',encoded[16:24]) != (width,height)):
+        raise ValueError(f'第 {index} 帧应为 {width}×{height} 的 PNG。')
     strip = cv2.imdecode(np.frombuffer(encoded,np.uint8),cv2.IMREAD_UNCHANGED)
-    if strip is None or strip.shape != (280,WIDTH,4) or strip.dtype != np.uint8:
+    if strip is None or strip.shape != (height,width,4) or strip.dtype != np.uint8:
         raise ValueError(f'第 {index} 帧缺少有效的 8 位透明通道。')
     return strip
 
@@ -149,6 +138,8 @@ def export(project_path, seq_path, output_mov):
     if target.suffix.lower() != '.mov':
         raise ValueError('透明输出需要 .mov 后缀。')
     tb, stamps, rate = _timing(project)
+    width, height = output_size(project)
+    strip_height = overlay_height(width)
     count = len(stamps)-1
     starts = [s['t'] for s in project['scenes']]
     if not starts or starts[0] > 1.e-8 or starts != sorted(starts):
@@ -160,7 +151,8 @@ def export(project_path, seq_path, output_mov):
         file = stack.enter_context(target.open('xb'))
         movie = stack.enter_context(av.open(file,mode='w',format='mov',options=options))
         video = movie.add_stream('prores_ks', rate=rate)
-        video.width,video.height = WIDTH,HEIGHT
+        video.width,video.height = width,height
+        video.codec_context.sample_aspect_ratio = Fraction(1, 1)
         video.pix_fmt = 'yuva444p10le'
         video.codec_context.time_base = video.time_base = tb
         video.options = {'profile':'4','alpha_bits':'16','vendor':'apl0','threads':'5'}
@@ -174,12 +166,12 @@ def export(project_path, seq_path, output_mov):
             movie.mux(packet)
             emitted += 1
 
-        canvas = np.zeros((HEIGHT,WIDTH,4),np.uint8)
+        canvas = np.zeros((height,width,4),np.uint8)
         for index,tick in enumerate(project['ticks'][:-1]):
             t = tick / 48000
             scene = project['scenes'][bisect_right(starts,t+1.e-8)-1]
             canvas.fill(0)
-            canvas[:280] = _next_strip(stream,index)
+            canvas[:strip_height] = _next_strip(stream,index,width)
             if mask is not None and _has_bar(source,tick):
                 _signature(mask,canvas,scene,t)
             compose.label(canvas,scene,t,project,place=_place)

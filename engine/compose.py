@@ -6,6 +6,7 @@ from PIL import Image,ImageFont,ImageDraw
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import fx34
+from geometry import output_size, overlay_height
 cv2.setNumThreads(1)
 A=Path.cwd().resolve()
 T=Fraction(1,48000)
@@ -48,6 +49,7 @@ def place(im,s,x,y,v=1,zoom=1,angle=0):
 
 def label(im,scene,t,d,place=place):
  if not d['layers']['words']['on']:return
+ factor = im.shape[1] / 1920
  layer=d['layers']['words']
  x=960+1.5*layer['x'];y=241+1.5*layer['y']
  if scene['mode']=='turf':y-=59
@@ -58,8 +60,8 @@ def label(im,scene,t,d,place=place):
   r=t-track['t'];op=sm(r/.13)*sm((track['len']-r)/.18)
   for s,dx,col in [(track['title'],-168,(255,254,240)),(track['artist'],168,(255,236,119))]:
    if s:
-    spr=inkword(s,42,col,'msyhbd.ttc',3)
-    place(im,spr,x+dx,y,op,scale*min(1,292/spr.shape[1]),0)
+    spr=inkword(s,max(1,round(42*factor)),col,'msyhbd.ttc',max(1,round(3*factor)))
+    place(im,spr,(x+dx)*factor,y*factor,op,scale*min(1,292*factor/spr.shape[1]),0)
   return
  l=next((v for v in reversed(d['lyrics'])if v['t']<=t<v['t']+v['len']),None)
  if l is None:return
@@ -71,7 +73,8 @@ def label(im,scene,t,d,place=place):
  fx=l.get('motion','drop')
  fontname='msyhbd.ttc';size=43 if len(units)<10 else 37
  if scene.get('isQuad'):size=49
- widths=[font(size,fontname).getlength(w)+4 for _,w in units]
+ size=max(1,round(size*factor))
+ widths=[font(size,fontname).getlength(w)/factor+4 for _,w in units]
  length=sum(widths);ratio=min(1.,815/max(length,1))*scale
  edge=x-length*ratio/2
  for j,(delay,s)in enumerate(units):
@@ -88,24 +91,49 @@ def label(im,scene,t,d,place=place):
   else:dx,dy,rot,z=0,-14*snap,0,1+.27*beat
   if scene.get('isQuad'):dy=23*math.sin(min(dt*13,math.pi));z=1+.38*beat+.1*snap
   w=widths[j]*ratio
-  place(im,inkword(s,size,color,fontname,3),edge+w/2+dx,y+dy,sm(rest/.082),ratio*z,rot)
+  place(im,inkword(s,size,color,fontname,max(1,round(3*factor))),(edge+w/2+dx)*factor,(y+dy)*factor,sm(rest/.082),ratio*z,rot)
   edge+=w
 def composite(picture,rgba):
  alpha=cv2.merge([rgba[:,:,3]]*3)
  return cv2.add(cv2.multiply(picture,255-alpha,scale=1/255),cv2.multiply(rgba[:,:,:3],alpha,scale=1/255))
-def put_signature(img,d,s,t):
- if not d.get('signature',False)or not (A/'input/sign.png').exists():return
- roi=img[964:985,77:123]
- if (roi.max(2)<118).mean()<=.61:return
- mask=signature();ink=np.array(list(bytes.fromhex(s['color'][0][1:]))[::-1])
- tt=(.5+.5*np.sin(np.arange(46)*.09-t*3))[None,:,None]
- col=(.75+.18*tt)*255+(.25-.18*tt)*ink
- roi[:]=np.minimum(255,roi*(1-mask)+col*mask)
+def signature_box(width, height):
+    return (round(width*77/1920), round(height*964/1080),
+            max(1,round(width*46/1920)), max(1,round(height*21/1080)))
+
+
+def signature_color(scene, t, width):
+    ink = np.array(list(bytes.fromhex(scene['color'][0][1:]))[::-1])
+    wave = (.5+.5*np.sin(np.linspace(0,45,width)*.09-t*3))[None,:,None]
+    return (.75+.18*wave)*255 + (.25-.18*wave)*ink
+
+
+def has_signature_bar(img):
+    x, y, width, height = signature_box(img.shape[1], img.shape[0])
+    return (img[y:y+height, x:x+width].max(2)<118).mean() > .61
+
+
+def put_signature(img, d, scene, t):
+    if not d.get('signature') or not (A/'input/sign.png').is_file():
+        return
+    if not has_signature_bar(img):
+        return
+    x, y, width, height = signature_box(img.shape[1], img.shape[0])
+    roi = img[y:y+height, x:x+width]
+    mask = signature(img.shape[1], img.shape[0])
+    roi[:] = np.minimum(255, roi*(1-mask)+signature_color(scene,t,width)*mask)
+
+
 @lru_cache(maxsize=1)
-def signature():
- mask=cv2.imdecode(np.fromfile(A/'input/sign.png',np.uint8),-1)
- if mask.ndim==3:mask=mask[:,:,3]if mask.shape[2]==4 else mask.min(2)
- return cv2.resize(mask,(46,21))[:,:,None].astype(np.float32)/255
+def signature(width, height):
+    mask = cv2.imdecode(np.fromfile(A/'input/sign.png',np.uint8), -1)
+    if mask is None:
+        raise ValueError('无法读取签名图像。')
+    if mask.ndim == 3:
+        mask = mask[:,:,3] if mask.shape[2] == 4 else mask.min(2)
+    shape = signature_box(width,height)[2:]
+    return cv2.resize(mask,shape)[:,:,None].astype(np.float32)/255
+
+
 def panels(paths):
  for f in paths:
   with f.open('rb')as fp:
@@ -115,28 +143,34 @@ def panels(paths):
     yield block
 def cook(source,overlay,d,idx,s,t,fx=None):
  im=source.to_ndarray(format='bgr24')
- im=cv2.resize(im,(1920,1080),interpolation=cv2.INTER_LINEAR)
  effect=next((w for w in d['wipes']if s['t']<=w['t']<s['end']),None)
  style=effect['style']if effect else ''
  if style in ['pressure','quad04','relief']:
   if style=='quad04' and not any(v['kind']=='action' and v.get('count')==4 and v['k']==s['k'] for v in d['events']):raise ValueError('04 必须与四条个人通知对应')
   im=fx34.apply(im,style,t-effect["t"])
  rgba=cv2.imdecode(np.frombuffer(overlay,'u1'),-1)
- assert rgba.shape[2]==4
- layer=cv2.resize(rgba,(1920,round(1.5*rgba.shape[0])))
- im[:len(layer)]=composite(im[:len(layer)],layer)
+ width = im.shape[1]
+ if rgba is None or rgba.shape != (overlay_height(width),width,4):
+  raise ValueError('图层尺寸与底片不一致。')
+ im[:len(rgba)] = composite(im[:len(rgba)],rgba)
  put_signature(im,d,s,t)
  label(im,s,t,d)
- return cv2.cvtColor(cv2.resize(im,(1280,720),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2YUV_I420)
+ return cv2.cvtColor(im,cv2.COLOR_BGR2YUV_I420)
 def compose(project,paths,movie,studio=False):
  from alpha import _timing
  d=json.loads(read(project));ticks=d['ticks'];count=len(ticks)-1
  base,pts,rate=_timing(d)
  cover=panels(paths);starts=[q['t']for q in d['scenes']]
+ width,height=output_size(d)
+ workers=max(1,min(4,8294400//(width*height)))
  assert not movie.exists(),movie
- with av.open(str(A/'input/clean.mp4'))as src,av.open(str(movie),'w',options={'video_track_timescale':str(base.denominator),'movie_timescale':str(base.denominator)})as dst,ThreadPoolExecutor(4)as team:
-  v=dst.add_stream('libx264',rate=rate);v.width=1280;v.height=720;v.pix_fmt='yuv420p';v.gop_size=120
-  v.time_base=v.codec_context.time_base=base;v.options={'bf':'0','preset':'veryfast','crf':'16','threads':'6'}
+ with av.open(str(A/'input/clean.mp4'))as src,av.open(str(movie),'w',options={'video_track_timescale':str(base.denominator),'movie_timescale':str(base.denominator)})as dst,ThreadPoolExecutor(workers)as team:
+  stream=src.streams.video[0]
+  if (stream.width, stream.height)!=(width,height):
+   raise ValueError('底片尺寸与工程不符。')
+  v=dst.add_stream('libx264',rate=rate);v.width=width;v.height=height;v.pix_fmt='yuv420p';v.gop_size=120
+  v.codec_context.sample_aspect_ratio=Fraction(1,1)
+  v.time_base=v.codec_context.time_base=base;v.options={'bf':'0','preset':'veryfast','crf':'16','threads':'6','rc-lookahead':'4'}
   pending=None;waiting=deque()
   def submit(pkt):
    nonlocal pending
@@ -153,7 +187,7 @@ def compose(project,paths,movie,studio=False):
    t=ticks[index]/48000;s=d['scenes'][bisect.bisect_right(starts,t+1e-8)-1]
    args=(frame,next(cover),d,index,s,t)
    waiting.append((index,team.submit(cook,*args)))
-   if len(waiting)>=9:step()
+   if len(waiting)>=workers+1:step()
    if index%600==0:print('video',index,flush=True)
   while waiting:step()
   assert index==count-1 and next(cover,None)is None

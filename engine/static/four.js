@@ -44,7 +44,7 @@ function shooterV2(kind,age,fire){
 }
 function squidV2(age,kind,dir){
  let roll=kind==='roll',wall=kind==='wall',submerge=kind==='dive';
- let u=clamp(age/(wall?.49:roll?.51:.39)),r=smooth((u-.04)/.92);
+ let u=clamp(age/(wall?.49:roll?.47:.39)),r=smooth((u-.04)/.92);
  let x=roll?lerp(-15,13,r)*dir:wall?lerp(-14,12,r):Math.sin(tm*6)*2.2;
  let y=roll?8-19*Math.sin(Math.PI*u):wall?10-21*Math.sin(u*2.47):submerge?lerp(-8,9,r):kind==='rise'?9-14*r:4+1.3*Math.sin(tm*8);
  let theta=roll?dir*(tau*r-1.12+2.32*r):wall?-.1+r*1.57:submerge?Math.PI-.48:kind==='rise'?.6:1.26;
@@ -93,11 +93,250 @@ function cannonV2(age,shot,confirm){
  },-.27-recoil*.16,.99);
  if(confirm)gleam(21,-10,7*Math.exp(-age*6),WHITE)
 }
+// Event animation is a pure function of the marked times. Scrubbing to a
+// confirmation must produce the same result as playing through the swing.
+const enamel = '#171829';
+const lemon = '#ffeb6c';
+
+function customMain(width, height) {
+  return overlay('nativeMain-' + S.k, 0, 0, width, height);
+}
+
+function streakCount(count, age) {
+  if (!count) return;
+  const impulse = Math.exp(-age * 9);
+  const fourth = count === 4;
+  const colour = fourth ? lemon : WHITE;
+  // Carry-in counts have age Infinity. They never play a new impact.
+  const bounce = Number.isFinite(age) ? Math.cos(23 * age) * impulse : 0;
+  at(25, 10 - 5 * impulse, () => {
+    if (impulse > .05) {
+      C.save();
+      C.globalAlpha *= impulse;
+      line(-12, 8, 11, 8, S.color[0], 3.1);
+      star(13, -7, 5 * impulse, colour);
+      C.restore();
+    }
+    text('×' + count, 0, 0, 17, colour, 26, 2.6, true);
+  }, -.09 - .18 * impulse, 1 + .37 * bounce);
+}
+
+function inkTube(x, y, length, radius, angle, colour, rim = 1.4) {
+  at(x, y, () => {
+    const wall = grad(-radius, radius * 2, '#faf7ff', colour, '#20223b');
+    box(-length/2, -radius, length, 2*radius, radius*.46, wall, WHITE, rim);
+    line(-length*.39, -radius*.55, length*.28, -radius*.55, WHITE, 1.1);
+    dot(length/2 - 1, 0, radius*.83, enamel, WHITE, 1.1);
+    dot(length/2 - 1, 0, radius*.38, colour);
+  }, angle);
+}
+
+// Five narrow ribbons spread from the leading edge after a vertical flick.
+function wideFlick(age, hit) {
+  const preload = smooth(age/.12);
+  const stroke = smooth((age-.1)/.21);
+  const rest = smooth((age-.31)/.34);
+  const lift = preload - stroke;
+  const strike = stroke - rest;
+  const idle = Math.sin(tm*4.6);
+  const colour = S.color[0];
+  const x = -5 - 5*lift + 4*strike;
+  const y = -6 - 5*lift + 10*strike + idle;
+  const tilt = -.15 - .34*lift + .31*strike;
+  if (age > .14 && age < .63) {
+    const u = (age - .14)/.49;
+    C.save();
+    C.globalAlpha *= 1 - smooth((u-.54)/.46);
+    for (let j=-2; j<=2; j++) {
+      const x0 = x + j*6;
+      const end = -8 + 27*u + 3*Math.abs(j)*u;
+      const middle = end - 11*(1-u);
+      const ribbon = new Path2D();
+      ribbon.moveTo(x0, -11 + 19*u*u);
+      ribbon.quadraticCurveTo(x0+j*2.5, middle, x0+j*3*u, end);
+      draw(ribbon, null, j%2 ? WHITE : colour, 3-.5*Math.abs(j));
+      dot(x0+j*3*u, end, 1.8, WHITE);
+    }
+    C.restore();
+  }
+  at(x, y, () => {
+    if (!customMain(39, 28)) {
+      inkLine('M-18 0 H-22 V8 H-5 L-9 17', WHITE, 4.6);
+      inkLine('M-18 0 H-22 V8 H-5 L-9 17', enamel, 1.9);
+      line(-9, 16, -11, 21, enamel, 5.5);
+      line(-9, 16, -11, 21, WHITE, 3);
+      inkTube(0,0,38,5.5,0,colour);
+      line(-9, 5.4, 8, 5.4, '#78e8ff', 2.2);
+    }
+  }, tilt);
+  if (hit > .02) gleam(14, y-1, 8*hit, lemon);
+}
+
+// A compact head makes a much shorter stroke before accelerating along
+// the floor. Phase-locked stripes let the viewer see the rotation.
+function carbonPush(age, hit) {
+  const down = smooth(age/.12);
+  const push = smooth((age-.09)/.28);
+  const settle = smooth((age-.35)/.42);
+  const travel = push - settle;
+  const ink = S.color[0];
+  const drumX = -4 + 11*travel + 1.5*Math.sin(tm*5);
+  const drumY = -2 + 7*(down-settle) + 1.2*Math.cos(tm*5);
+  const tilt = -.24 + .31*travel - .4*(down-push);
+  const rotation = tm*3.5 + 11*push;
+  const roll = clamp((down-settle)*.85 + hit*.5);
+  C.save();
+  C.globalAlpha *= roll;
+  for (let i=0; i<3; i++) {
+    line(-30 + i*5, 9 + i*3, drumX + 4 - i*6, 9 + i*3, i===1 ? WHITE:ink, 2.8);
+    dot(drumX + 11 + 4*i, 3 - i*4 + 3*Math.cos(rotation+i), 2-i*.3, i===1?WHITE:ink);
+  }
+  C.restore();
+  at(drumX, drumY, () => {
+    if (customMain(35, 26)) return;
+    inkLine('M11 0 L16 1 L14 8 H-5 L-17 -9', WHITE, 4.2);
+    inkLine('M11 0 L16 1 L14 8 H-5 L-17 -9', enamel, 1.8);
+    inkTube(0, 0, 27, 6.8, 0, ink);
+    for (let j=0; j<3; j++) {
+      const offset = 3.8*Math.sin(rotation+j*.66);
+      line(-9+j*5,offset-2,-6+j*5,offset+1,lemon,2);
+    }
+    dot(12+2.2*Math.cos(rotation),2.2*Math.sin(rotation),1.35,WHITE);
+  }, tilt);
+  if (hit>.02) gleam(drumX+9,drumY-5,8*hit,lemon);
+}
+
+function drumVortex(age, hit) {
+  const colour = S.color[0];
+  const tip = smooth(age/.13)-smooth((age-.14)/.34);
+  const u = clamp((age-.05)/.55);
+  const phase = tm*5 + u*10;
+  at(-9-3*tip, 2-4*tip+1.5*Math.sin(tm*5), () => {
+    if (customMain(31, 30)) return;
+    inkLine('M-13 -8 L-10 10 Q0 15 10 10 L13 -8 Z', WHITE, 2, enamel);
+    inkLine('M-10 -6 Q-9 -17 2 -15 H11 V-9', WHITE, 2);
+    box(-14,-9,28,6,2,colour,WHITE,1.5);
+    dot(0,4,7.3,'#121020',WHITE,1.4);
+    for (let j=0;j<3;j++) {
+      const a=phase+j*tau/3;
+      arc(0,4,4.6,a,a+1.28,j===0?lemon:colour,2.3);
+    }
+    dot(0,4,1.4,WHITE);
+  }, .13 + .62*tip);
+  if (age>=.05 && age<.74) {
+    const x = -2 + 26*u, y = -7 - 10*Math.sin(Math.PI*u)+12*u*u;
+    C.save();
+    C.globalAlpha *= 1-smooth((age-.56)/.18);
+    for (let j=1;j<=5;j++) {
+      const p=clamp(u-.047*j);
+      dot(-2+26*p,-7-10*Math.sin(Math.PI*p)+12*p*p,3.8-.52*j,j===2?WHITE:colour);
+    }
+    dot(x,y,6.2,colour,WHITE,1.6);
+    arc(x,y,3.6,phase,phase+3.5,WHITE,1.65);
+    arc(x,y,8,phase+3,phase+5.8,colour,1.5);
+    C.restore();
+  }
+  if(hit>.02){
+    const r=7+8*(1-hit);
+    C.save();C.globalAlpha*=Math.sqrt(hit);
+    arc(14,-4,r,phase,phase+4.8,WHITE,2.5);
+    arc(14,-4,r*.65,phase+1,phase+4,colour,3);
+    C.restore();
+  }
+}
+
+function rangeBlast(age, hit) {
+  const recoil = Math.exp(-age*14);
+  const u = clamp(age/.31);
+  const colour = S.color[0];
+  at(-7-5*recoil, 1+Math.sin(4.6*tm), () => {
+    if (customMain(37,26)) return;
+    inkLine('M-17 -5 H-5 L0 -8 H14 L16 -4 V5 L-3 6 L-6 13 H-14 L-11 5 H-17Z', WHITE, 2, enamel);
+    inkTube(6,-1,21,6.3,0,colour);
+    line(-9,-5,-9,4,lemon,2.5);
+    line(-14,1,-3,1,WHITE,1.7);
+    dot(15,-1,5.7,enamel,WHITE,1.4);
+    dot(15,-1,2.8+.5*Math.cos(8*tm),colour);
+  }, -.19-.26*recoil);
+  if (u>0 && u<1) {
+    line(6+5*u,-2-u,9+17*u,-3-6*u,colour,3.2);
+    dot(9+17*u,-3-6*u,3.4,WHITE,colour,1);
+  }
+  const blast = Math.max(hit,age>.31?Math.exp(-10*(age-.31)):0);
+  if (blast>.035) {
+    C.save();
+    C.globalAlpha*=Math.sqrt(blast);
+    for(let i=0;i<7;i++){
+      const a=i*tau/7+.19;
+      const reach=8+8*(1-blast)+(i%2)*2;
+      line(20+Math.cos(a)*reach*.55,-6+Math.sin(a)*reach*.55,
+           20+Math.cos(a)*reach,-6+Math.sin(a)*reach,i%2?WHITE:colour,2.8);
+    }
+    gleam(20,-6,10*blast,lemon);
+    C.restore();
+  }
+}
+
+function splatBomb(age, hit) {
+  const u=clamp(age/.58);
+  const x=-17+29*u-17*hit, y=3-14*Math.sin(Math.PI*u)+2*u;
+  const ink=S.color[0];
+  const fuse=Number.isFinite(age) ? .5+.5*Math.sin(7*age+8*age*age) : 0;
+  at(x,y,()=>{
+    inkLine('M0 -14 L14 10 H-14Z',WHITE,2.2,enamel);
+    inkLine('M0 -8 L8 7 H-8Z',ink,2.3,ink);
+    dot(0,1,2.4,WHITE);
+    for(let i=0;i<3;i++){
+      const a=(-.25+i/3)*tau;
+      dot(Math.cos(a)*14,Math.sin(a)*14,2.6,lemon,BLACK,.8);
+    }
+  }, u*tau + .09*Math.sin(7*tm), .78 + .065*fuse);
+  if(hit>.01){
+    C.save();C.globalAlpha*=Math.sqrt(hit);
+    for(let j=0;j<6;j++)at(x,y,()=>dot(7+13*(1-hit),0,3.8*hit+1.4,j%2?WHITE:ink),j*tau/6,1);
+    gleam(x,y,11*hit,lemon);
+    C.restore();
+  }
+}
+
+const kineticMain = {wide:wideFlick, carbon:carbonPush, machine:drumVortex, range:rangeBlast};
+
+function animateAction(event, previousHit) {
+  const action = event?.v ?? S.mainAction;
+  const bomb = !!event && (action==='throw'||action==='sub') && S.sub==='Bomb_Splash';
+  const weapon = action==='fire' ? S.mainAction : action;
+  if (!Object.hasOwn(kineticMain, weapon) && !bomb) return false;
+  // Separate launch momentum from result feedback. A double confirmation
+  // advances the count twice while the same stroke keeps moving.
+  const kind = bomb ? 'throw' : weapon;
+  const launch = prevOf(P.events.filter(e=>e.kind==='action' && e.t>=S.t &&
+      !e.count && (e.v===kind || (e.v==='fire' && S.mainAction===kind))),tm);
+  const result = previousHit && previousHit.t>=S.t ? previousHit : null;
+  const elapsed = result ? Math.max(0, tm-result.t) : Infinity;
+  const hit = event?.count ? Math.exp(-elapsed*7) : 0;
+  let age = launch ? Math.max(0, tm-launch.t) : Infinity;
+  // Older projects often contain only the capture of a splat. Animate
+  // the release tail there without fabricating an earlier attack time.
+  if (hit && !bomb && age > .85) {
+    const recovery = {wide:.24, carbon:.17, machine:.36, range:.32};
+    age = recovery[weapon] + elapsed;
+  }
+  C.save();
+  C.shadowColor='#110b23';
+  C.shadowBlur=Math.hypot(C.getTransform().a,C.getTransform().b)*3.2;
+  C.shadowOffsetY=1;
+  if (bomb) splatBomb(age,hit);
+  else kineticMain[weapon](age,hit);
+  C.restore();
+  streakCount(result?.count ?? S.carry ?? 0,elapsed);
+  return true;
+}
+
 function glyphV2(b){
  let e=prevOf(P.events.filter(x=>x.t>=S.t&&x.kind==='action'),tm);
  let id=e?.v||'swim',age=tm-(e?.t||0),n=e?.count||0,dir=e?.turn||S.turn||1;
  let hit=n>0,flash=hit?Math.exp(-age*7):0,col=n===4?'#fff382':S.color[0];
- let rocket=id==='launch'||id==='special'||id==='raiseRPG';
+ let rocket=(id==='launch'||id==='special'||id==='raiseRPG') && S.special==='SpUltraShot';
  const frame={tower:'M-36 -22L27 -22 36 -12 36 17 29 22 -31 22 -36 16Z',zone:'M-34 -17Q-34 -23 -28 -23H28Q34 -23 34 -17V17Q34 23 28 23H-28Q-34 23 -34 17Z',fish:'M-37 1L-25 -20 18 -22 34 -10 37 1 28 19 -23 21Z',clam:'M-33 -4Q-33 -25 0 -24Q33 -25 33 -4Q33 24 0 23Q-33 24 -33 -4Z'}[S.mode]||'M-32 -21H32V21H-32Z';
  at(0,0,()=>{
  if(P.glass){airy(0,0,52,26,'#111725',.65);C.shadowColor='#090d18';C.shadowBlur=4;C.shadowOffsetY=1}else{glow(col,FX*(4+flash*9));path(frame,grad(-23,46,'#322c4c','#161324','#282037'),col,2.3);glow(BLACK,0)}
@@ -106,6 +345,10 @@ function glyphV2(b){
  if(rocket){
  let cast=prevOf(P.events.filter(x=>x.t>=S.t&&x.v==='launch'),tm);
  cannonV2(age,tm-(cast?.t??-5),hit)
+ }else if(['special','launch','raiseRPG'].includes(id)){
+   // Keep unverified special attacks neutral. No invented launcher.
+   const key='special-'+S.special;
+   if(!overlay(key,0,0,44,31) && hit)gleam(-2,-2,12*flash,WHITE);
  }else if(['dive','rise','swim','roll','wall','vault','idle'].includes(id))squidV2(age,id==='vault'?'wall':id,dir);
  else if(['shot','fire','kit'].includes(id)){
  if(!overlay('gun'+(S.clipKey||S.k),0,0,54,35))shooterV2(S.gun||'splat',age,id==='fire')
@@ -114,7 +357,7 @@ function glyphV2(b){
  at(0,0,()=>{C.translate(-50,-40);path(form(key),null,WHITE,4)},-.15+.1*Math.cos(14*age),.51)}
  }
  C.restore();
- if(P.glass){let g=prevOf(P.events.filter(v=>v.kind==="action"&&v.t>=S.t&&v.count>1),tm);if(g&&tm-g.t<2.25)glassLabel(g.count,flash)}else if(P.orbit&&!hit){
+ if(P.glass){let g=prevOf(P.events.filter(v=>v.kind==="action"&&v.t>=S.t&&v.count>0),tm);if(g && g.count>1 && tm-g.t<2.25)streakCount(g.count,tm-g.t)}else if(P.orbit&&!hit){
  let prior=prevOf(P.events.filter(v=>v.kind==='action'&&v.t>=S.t&&v.count>1),tm);
  if(prior&&tm-prior.t<2.25){at(26,12,()=>{box(-12,-10,26,20,7,'#27213b',S.color[0],1.55);text('×'+prior.count,0,0,14,WHITE,21,0,true)},-.13,.93)}
  }
