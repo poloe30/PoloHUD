@@ -14,7 +14,7 @@ For an offline build after populating the cache, use a fresh destination.
 python -B portable/build.py --source . --cache ..\runtime-cache --output ..\build-2 --offline
 ```
 
-The output contains a ready-to-use PoloHUD directory, PoloHUD-35-Windows-x64.zip and its SHA-256 file. The archive is generated exclusively from the application manifest, the approved documentation paths, the dependency locks and the static launchers. The SHA256SUMS.txt inside the package can help diagnose damaged files after unpacking.
+The output contains a ready-to-use PoloHUD directory, PoloHUD-35.1-Windows-x64.zip and its SHA-256 file. The archive is generated exclusively from the application manifest, the approved documentation paths, the dependency locks and the static launchers. The SHA256SUMS.txt inside the package can help diagnose damaged files after unpacking.
 
 The release builder verifies Python path isolation and checks H.264, ProRes and AAC encoders. Check the ZIP and validate it by opening the first-run launcher, importing a short sample, and exporting both MP4 and transparent MOV before publishing a build.
 

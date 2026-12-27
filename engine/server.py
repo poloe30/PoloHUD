@@ -51,11 +51,14 @@ def validate_project(data, original):
     for wipe in data['wipes']:
         if wipe['style'] == 'quad04':
             scene = next(s for s in scenes if s['t'] <= wipe['t'] < s['end'])
-            counts = {x.get('count') for x in data['events'] if x['kind']=='action'
-                      and scene['t'] <= x['t'] <= wipe['t']}
-            if not counts.issuperset({1, 2, 3, 4}):
+            prior = scene.get('carry', 0)
+            if type(prior) is not int or not 0 <= prior <= 3:
+                raise ValueError('Invalid opening count')
+            entries = sorted((e['t'], e['count']) for e in data['events']
+                             if e['kind']=='action' and e.get('count') and e.get('k') == scene['k']
+                             and scene['t'] <= e['t'] <= wipe['t'])
+            if [n for _, n in entries[:4-prior]] != list(range(prior+1,5)) or len({t for t, _ in entries[:4-prior]}) != 4-prior:
                 raise ValueError('04 需要本镜四次个人击倒。')
-
 
 class LocalUI(ThreadingHTTPServer):
     def __init__(self, session):
@@ -190,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             blocks = []
             for row in rows:
                 frame = base64.b64decode(row,validate=True)
-                if len(frame) > 2000000 or frame[:8]!=b'\x89PNG\r\n\x1a\n' or frame[16:24]!=struct.pack('>II',1280,218):
+                if len(frame) > 2000000 or frame[:8]!=b'\x89PNG\r\n\x1a\n' or frame[16:24]!=struct.pack('>II',1280,280):
                     raise ValueError('HUD 尺寸不正确')
                 blocks.append(struct.pack('<I',len(frame))+frame)
             with seq.open('ab') as fh:

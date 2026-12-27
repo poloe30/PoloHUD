@@ -148,7 +148,7 @@ def copy_project(source, output):
         if relative.suffix not in {'.js', '.py', '.html', '.txt', '.css', '.json'}:
             raise ValueError(f'Unexpected engine resource: {name}')
         files.append(relative)
-    for pattern in ('README*.md', 'docs/**/*.md', 'SECURITY.md', 'LICENSE', 'LICENSE.md'):
+    for pattern in ('README*.md', 'docs/**/*.md', 'SECURITY.md', 'USAGE.md', 'LICENSE', 'LICENSE.md'):
         files += [path.relative_to(source) for path in source.glob(pattern)]
     for relative in sorted(set(files)):
         item = (source / relative).resolve(strict=True)
@@ -227,7 +227,7 @@ def main():
     runtime(folder / 'runtime', args.cache.resolve())
     include_notices(folder / 'runtime', args.cache.resolve())
     copy_project(source, folder)
-    package(folder, target / 'PoloHUD-35-Windows-x64.zip')
+    package(folder, target / 'PoloHUD-35.1-Windows-x64.zip')
 
 
 if __name__ == '__main__':

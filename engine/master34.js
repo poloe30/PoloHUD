@@ -251,10 +251,40 @@ function handWords(){
  }
  C.restore()
 }
+function mainPortrait() {
+ const key = 'nativeMain-'+S.k;
+ if (!media[key]) return false;
+ C.save();
+ C.beginPath();
+ C.arc(0,0,18.8,0,tau);
+ C.clip();
+ overlay(key,0,0,41,40);
+ C.restore();
+ return true;
+}
+
 function handWeapon(b){
  const e=prevOf(P.events.filter(v=>v.t>=S.t&&v.kind==='action'),tm);
- if(!e)return;
+ if(!e){
+   if(S.carry>0){
+     if(media['nativeMain-'+S.k])mainPortrait();
+     glassLabel(S.carry,0);
+   }
+   return;
+ }
  const age=tm-e.t;
+ const confirmedNames = {carbon:'碳刷',wide:'宽滚筒',machine:'洗衣机',range:'长热'};
+ const isMain = e.count && !['special','sub'].includes(e.v);
+ if(confirmedNames[e.v] || (isMain && media['nativeMain-'+S.k])){
+   C.save();
+   C.rotate(-.16 * Math.exp(-age*7));
+   if(!mainPortrait()){
+     text(confirmedNames[e.v],0,1,18,WHITE,52,1.5,true);
+   }
+   C.restore();
+   if(e.count>1)glassLabel(e.count,Math.exp(-age*7));
+   return;
+ }
  if(e.v==='throw'||e.v==='marker'||(S.mainId==='Shooter_Expert_00'&&(e.v==='fire'||e.v==='shot'))){
   const id=e.v==='throw'?S.sub:e.v==='marker'?'LineMarker':'Shooter_Expert_00';
   let img=window.icon26[id];
@@ -365,56 +395,117 @@ function drawSleeve(cue, seconds, angle) {
   C.restore();
 }
 
-function changeSleeve(index, seconds, elapsed, angle) {
-  const current = discCues[index];
-  const previous = discCues[index - 1];
-  const phase = smooth((elapsed + .30) / .60);
-  const kind = index % 5;
-  const spring = 1 + .08 * Math.sin(phase * 3 * Math.PI) * Math.sin(phase * Math.PI);
-  C.save();
-  C.beginPath();
-  C.arc(0, 0, 24.5, 0, tau);
-  C.clip();
-  // The ink field keeps the hub opaque during the edge-on part of a flip.
-  dot(0, 0, 24.5, tint20(sleeveColor(previous), sleeveColor(current), phase));
-  if (kind === 2 || kind === 4) {
-    // Alternate the horizontal and vertical axes. A short specular streak
-    // follows the moving fold, rather than brightening the entire scene.
-    const facing = Math.cos(Math.PI * phase);
-    const thickness = Math.max(.045, Math.abs(facing));
-    C.save();
-    C.rotate(.12 * Math.sin(tau * phase));
-    C.scale(kind === 2 ? thickness : spring, kind === 4 ? thickness : spring);
-    drawSleeve(facing > 0 ? previous : current, seconds, angle);
-    C.restore();
-    const shine = clamp((1 - thickness) * .75);
-    C.save();
-    C.globalAlpha *= shine;
-    if (kind === 4) C.rotate(Math.PI / 2);
-    C.fillStyle = '#fff';
-    C.fillRect(-1, -23, 2, 46);
-    C.restore();
-  } else {
-    const bearing = index * 2.399;
-    for (const side of [0, 1]) {
-      const distance = phase - side;
-      const alpha = 1 - Math.abs(distance);
-      if (!alpha) continue;
-      C.save();
-      if (kind === 0) {
-        C.scale(alpha * spring, alpha * spring);
-        C.rotate(distance * 1.65);
-      } else {
-        C.translate(48 * distance * Math.cos(bearing), 48 * distance * Math.sin(bearing));
-        C.rotate(distance * (kind === 3 ? 1.02 : .24));
-      }
-      drawSleeve(side ? current : previous, seconds, angle);
-      C.restore();
-    }
-  }
-  C.restore();
+// The 25b record is a reversible solid. Work in 720p coordinates so the
+// browser preview, PNG stream and transparent export use the same projection.
+const projectionSize = 208;
+const textureSize = 160;
+
+function canvasForDisc(size, read) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  return canvas.getContext('2d', {willReadFrequently:read});
+}
+const vinylTexture = canvasForDisc(textureSize,true);
+const vinylProjection = canvasForDisc(projectionSize,false);
+const vinylPixels = vinylProjection.createImageData(projectionSize,projectionSize);
+
+function drawVinylFace(cue, seconds, angle) {
+ const pale = tint20(sleeveColor(cue), '#ffffff', .72);
+ // The edge of the disc clears the inner ends of every original gauge tick.
+ let body=C.createRadialGradient(-9,-8,3,0,0,35);
+ body.addColorStop(0,'#393641');body.addColorStop(.71,'#090a13');body.addColorStop(.93,'#181a27');body.addColorStop(1,'#05040a');
+ dot(0,0,35.25,body,'#080815',1.7);
+ for(let n=0;n<8;n++)arc(0,0,24+n*1.38,0,tau,colored('#f2e7ff',n%2?.21:.12),.55);
+ let facets=C.createConicGradient(angle*.69,0,0);
+ for(let n=0;n<2;n++)for(let [x,a] of [[0,0],[.12,.07],[.2,.37],[.25,.09],[.29,.29],[.4,0],[.5,0]])facets.addColorStop(n*.5+x,colored('#bcd6ff',a));
+ dot(0,0,34.1,facets);
+ for(let n=0;n<3;n++)arc(0,0,32.6,angle+tau*n/3,angle+tau*n/3+.25,colored(pale,.83),1.1);
+
+ drawSleeve(cue, seconds, angle);
 }
 
+function renderTurn(index, seconds, phase, angle) {
+  const side = index % 2 ? -1 : 1;
+  const lift = Math.sin(Math.PI * phase) ** 2;
+  const yaw = side * Math.PI * smooth((phase-.08)/.84);
+  const pitch = -.28 * lift * Math.cos(Math.PI*phase);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cx = Math.cos(pitch), sx = Math.sin(pitch);
+  const focus = 790/1.5, distance = focus - 493/1.5*lift;
+  const offsetX = (-72 + side*8*Math.sin(tau*phase))*lift;
+  const offsetY = 98/1.5*lift;
+  const radius = 35.8, half = 7.6/3;
+  const front = cy >= 0;
+  const face = discCues[front ? index-1 : index];
+  const view = C;
+  C = vinylTexture;
+  try {
+    C.setTransform(1,0,0,1,0,0);
+    C.clearRect(0,0,textureSize,textureSize);
+    C.setTransform(2,0,0,2,textureSize/2,textureSize/2);
+    drawVinylFace(face,seconds,angle);
+  } finally {
+    C = view;
+  }
+  const texture = vinylTexture.getImageData(0,0,textureSize,textureSize).data;
+  const output = vinylPixels.data;
+  output.fill(0);
+  const originX = distance*sy;
+  const originY = -distance*cy*sx;
+  const originZ = -distance*cy*cx;
+  const extent = projectionSize/2;
+  const factor = focus/distance;
+  const limit = Math.min(extent,Math.ceil((radius+2)*factor*1.09));
+  const ink = sleeveColor(face).slice(1).match(/../g).map(v=>parseInt(v,16));
+  const height = front ? -half : half;
+  const thickness = Math.abs(originZ);
+  for(let y=-limit;y<limit;y++) {
+    for(let x=-limit;x<limit;x++) {
+      const dx=cy*(x+.5)-sy*focus;
+      const projectedZ=sy*(x+.5)+cy*focus;
+      const dy=cx*(y+.5)+sx*projectedZ;
+      const dz=-sx*(y+.5)+cx*projectedZ;
+      const out=4*((y+extent)*projectionSize+x+extent);
+      // Intersect the nearer face and map its UVs to live artwork.
+      if(thickness>half && Math.abs(dz)>.001) {
+        const t=(height-originZ)/dz;
+        const u=originX+t*dx, v=originY+t*dy;
+        const rr=u*u+v*v;
+        if(t>0 && rr<=radius*radius) {
+          const tx=Math.floor(textureSize/2+2*(front?u:-u));
+          const ty=Math.floor(textureSize/2+2*v);
+          const src=4*(ty*textureSize+tx);
+          const r=Math.sqrt(rr);
+          const flare=Math.pow(Math.max(0,Math.cos(Math.atan2(v,u)*2+phase*6.2+.58)),15);
+          const gloss=lift*(r>24 ? 92*flare*(.7+.3*Math.sin(12.6*r)) : 0);
+          for(let c=0;c<3;c++) output[out+c]=texture[src+c]+gloss+(r>34 ? ink[c]*.24*lift : 0);
+          output[out+3]=255;
+          continue;
+        }
+      }
+      // A separate ray/cylinder hit keeps the rim visible even exactly edge-on.
+      const a=dx*dx+dy*dy, b=originX*dx+originY*dy;
+      const disc=b*b-a*(originX*originX+originY*originY-radius*radius);
+      if(disc<0 || a<.001)continue;
+      const t=(-b-Math.sqrt(disc))/a;
+      const z=originZ+t*dz;
+      if(t<=0||Math.abs(z)>half)continue;
+      const light=(.4*(originX+t*dx)-.87*(originY+t*dy))/radius;
+      const shine=185*Math.pow(Math.max(0,1-Math.abs(light-.32)),15);
+      for(let c=0;c<3;c++) output[out+c]=10+ink[c]*(.14+.43*Math.max(0,light))+shine+(Math.abs(z)>half-.56?64:0);
+      output[out+3]=255;
+    }
+  }
+  vinylProjection.putImageData(vinylPixels,0,0);
+  C.save();
+  C.translate(offsetX,offsetY);
+  C.shadowColor='rgba(8,5,19,'+(.65*lift)+')';
+  C.shadowOffsetX=10*lift;
+  C.shadowOffsetY=15*lift;
+  C.shadowBlur=16*lift;
+  C.drawImage(vinylProjection.canvas,-extent,-extent);
+  C.restore();
+}
 function discNeedle() {
   const cfg = P.vinyl;
   if (!cfg.active) return;
@@ -430,19 +521,14 @@ function discNeedle() {
   const pale = tint20(sleeveColor(discCues[active]), '#ffffff', .72);
   const angle = cfg.spin * tau / 60 * t;
  C.save();
- // The edge of the disc clears the inner ends of every original gauge tick.
- let body=C.createRadialGradient(-9,-8,3,0,0,35);
- body.addColorStop(0,'#393641');body.addColorStop(.71,'#090a13');body.addColorStop(.93,'#181a27');body.addColorStop(1,'#05040a');
- dot(0,0,35.25,body,'#080815',1.7);
- for(let n=0;n<8;n++)arc(0,0,24+n*1.38,0,tau,colored('#f2e7ff',n%2?.21:.12),.55);
- let facets=C.createConicGradient(angle*.69,0,0);
- for(let n=0;n<2;n++)for(let [x,a] of [[0,0],[.12,.07],[.2,.37],[.25,.09],[.29,.29],[.4,0],[.5,0]])facets.addColorStop(n*.5+x,colored('#bcd6ff',a));
- dot(0,0,34.1,facets);
- for(let n=0;n<3;n++)arc(0,0,32.6,angle+tau*n/3,angle+tau*n/3+.25,colored(pale,.83),1.1);
-  if (Math.abs(elapsed) <= .30) changeSleeve(boundary, t, elapsed, angle);
-  else drawSleeve(discCues[active], t, angle);
+  const swapping = Math.abs(elapsed) < .365;
+  if (swapping) {
+    dot(0,0,35.5,'#11101b','#050509',1.5);
+    arc(0,0,26,0,tau,'#343144',1.2);
+    dot(0,0,4,pale);
+  } else drawVinylFace(discCues[active], t, angle);
 
- if(!cfg.needle){C.restore();return}
+ if(!cfg.needle){if(swapping)renderTurn(boundary,t,.5+elapsed/.73,angle);C.restore();return}
  // Sub-weapon pivot and bent aluminum arm. Its cartridge sits on the black grooves.
  const pivotX=-44,pivotY=-43;
  let q=C.createLinearGradient(pivotX-13,pivotY-15,pivotX+13,pivotY+15);
@@ -450,7 +536,7 @@ function discNeedle() {
  dot(pivotX,pivotY,20.6,q,'#13131c',1.1);
  dot(pivotX,pivotY,14.6,'#13131c','#fffeaf',.9);
  at(pivotX,pivotY,()=>{
-   const delta=.59*(1-touch)+.06*(Math.sin((t%17.14)*.085))+.026*Math.sin(t*10)*lift;
+   const delta=.79*(1-touch)+.06*(Math.sin((t%17.14)*.085))+.026*Math.sin(t*10)*lift;
    C.rotate(delta);
    const curve='M0 -9L-1 12 Q-1 20 4 28 L14 46 L19 51';
    C.shadowColor='#090812c4';C.shadowOffsetY=2+2*(1-touch);C.shadowBlur=4;
@@ -470,5 +556,6 @@ function discNeedle() {
  lens.addColorStop(0,'#f3f2ff');lens.addColorStop(.54,'#626575');lens.addColorStop(1,'#f6f8fa');
  dot(pivotX,pivotY,5,lens);
  arc(pivotX,pivotY,17.5,angle,angle+.66,'#fff',1.7);
+ if(swapping)renderTurn(boundary,t,.5+elapsed/.73,angle);
  C.restore()
 }

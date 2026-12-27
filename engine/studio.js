@@ -3,7 +3,7 @@ const film=$('film'),player=$('song'),vis=$('display');
 let page='对局',show='live',atFrame=0,slot=4,pickLayer='clock',dirty=false,rolling=false;
 let undo=[],template,frameUrls,baseData;
 const options={turf:'涂地',zone:'区域',clam:'蛤蜊',tower:'推塔',fish:'鱼虎'};
-const verbs={dive:'潜墨',rise:'出墨',wall:'蹬墙',swim:'游动',roll:'滚行',fire:'开火',throw:'投掷',marker:'标记器',raiseRPG:'抬炮',launch:'出膛',shot:'小枪击倒',special:'大招击倒',roller:'滚筒击倒',blaster:'爆破枪击倒',saber:'刮水刀击倒',sub:'副武器击倒',snipe:'狙击倒'};
+const verbs={dive:'潜墨',rise:'出墨',wall:'蹬墙',swim:'游动',roll:'滚行',fire:'开火',throw:'投掷',marker:'标记器',raiseRPG:'抬炮',launch:'出膛',shot:'小枪击倒',special:'大招击倒',roller:'滚筒击倒',carbon:'碳刷击倒',wide:'宽滚筒击倒',machine:'回旋泼桶击倒',range:'远距爆破枪击倒',blaster:'爆破枪击倒',saber:'刮水刀击倒',sub:'副武器击倒',snipe:'狙击倒'};
 const statuses={up:'在场',dead:'阵亡',ready:'就绪',active:'发动'};
 const captions={L:'我方队列',R:'敌方队列',clock:'时间',left:'左声谱',right:'右声谱',icon:'动作',dial:'大招盘',words:'歌词'};
 const kinds={relay:'赤金四叉',pressure:'墨压波',quad04:'四杀 04',relief:'浮雕掠光'};
@@ -134,6 +134,11 @@ function list(data,name,arr=P.events){
   if(Math.abs(e.t-time)<.0005)row.style.borderLeft='4px solid var(--acid)'
  }
 }
+function fourConfirmed(scene, events, at) {
+ const prior=scene.carry ?? 0;
+ const entries=events.filter(e=>e.k===scene.k && e.kind==='action' && e.count && e.t<=at).sort((a,b)=>a.t-b.t);
+ return entries.length>=4-prior && entries.slice(0,4-prior).every((e,i)=>e.count===i+prior+1);
+}
 function panel(){
  const tabs=['对局','队列','动作','大招','音乐','团灭','图层','工程'];
  $('pages').replaceChildren(...tabs.map(k=>btn(k,()=>{stop();page=k;panel()},k===page?'sel':'')));
@@ -156,7 +161,7 @@ function panel(){
    if(time<=s.t||time>=s.end)return hint('当前位置已有切点。');
    edit(()=>{
     const q=structuredClone(s);q.t=time;q.out=atFrame;q.k=1+Math.max(...P.scenes.map(r=>r.k));q.sourceId=0;q.sweeps=[];delete q.coverIndex;
-    s.end=time;q.players.forEach(player=>player.status='up');q.charge=0;q.score=[100,100];q.pen=[0,0];q.held=[0,0];q.spending=false;q.isQuad=false;
+    s.end=time;q.players.forEach(player=>player.status='up');q.charge=0;q.score=[100,100];q.pen=[0,0];q.held=[0,0];q.spending=false;q.isQuad=false;q.carry=0;
     P.scenes.splice(number(),0,q);
     for(const e of P.events)if(e.t>=time&&e.t<q.end)e.k=q.k;
     for(const r of [q,s])r.sweeps=P.wipes.filter(w=>w.t>=r.t&&w.t<r.end).map(w=>w.t)
@@ -179,10 +184,22 @@ function panel(){
   for(const id of ['dive','rise','wall','roll','fire','throw','marker','launch','swim','raiseRPG'])g.append(btn(verbs[id],()=>point('action',id)));
   $('panel').append(g);
   title('看到本人通知，再加击倒');
-  const last=prevOf(local.filter(e=>e.count||e.v==='launch'||e.v==='fire'),time);let id=last?.v==='launch'?'special':last?.count?last.v:'shot';const source=select({shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',blaster:'爆破枪',saber:'刮水刀',snipe:'狙击'},id,v=>id=v);
-  const total=numeric(1,99,Math.min(99,(prevOf(local.filter(e=>e.count&&e.t<time-.000001),time)?.count||0)+1));
+  const last=prevOf(local.filter(e=>e.count||e.v==='launch'||e.v==='fire'),time);let id=last?.v==='launch'?'special':last?.count?last.v:'shot';const source=select({shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',carbon:'碳刷',wide:'宽滚筒',machine:'回旋泼桶',range:'远距爆破枪',blaster:'爆破枪',saber:'刮水刀',snipe:'狙击'},id,v=>id=v);
+  const currentHit=local.find(e=>e.kind==='action'&&e.count&&Math.abs(e.t-time)<.000001);
+  const total=numeric(1,99,currentHit?.count??Math.min(99,(prevOf(local.filter(e=>e.count&&e.t<time-.000001),time)?.count||s.carry||0)+1));
   row(source,total,btn('写入',()=>point('action',id,0,+total.value),'accent'));
-  info('同一炮产生两条通知，就在两个起显帧写入。入镜已有的通知不重记。');
+  const carry=numeric(0,3,s.carry??0);
+  row('入镜已有',carry,btn('确认起数',()=>edit(()=>{
+   s.carry=Math.min(3,Math.max(0,Math.trunc(+carry.value)||0));
+   const hits=local.filter(e=>e.kind==='action'&&e.count).sort((a,b)=>a.t-b.t);
+   hits.forEach((e,i)=>{e.count=s.carry+i+1});
+   if(s.isQuad&&!fourConfirmed(s,local,P.wipes.find(onClip)?.t)){
+    P.wipes=P.wipes.filter(w=>!onClip(w));s.sweeps=[];s.isQuad=false;
+   }
+  })));
+  row(btn('本镜主武器原图',()=>replaceImage('nativeMain-'+s.k)),btn('还原',()=>restoreImage('nativeMain-'+s.k)));
+  info('只承接已核实的同一波本人击倒。确认后按顺序重排本镜累计，起数不补音效。');
+  info('图标和动作仍在补全。只用有权使用的非商用图片或 GIF。');
   list(local.filter(e=>e.kind==='action'),e=>(verbs[e.v]||e.v)+(e.count?'  ×'+e.count:''))
  }else if(page==='大招'){
   title('外圈跟本局，中心换唱片');
@@ -202,6 +219,7 @@ function panel(){
   const q=numeric(0,100,Math.round(v.charge));row('电量 %',q,btn('记电量',()=>point('energy',+q.value)));
   row(btn('满槽',()=>edit(()=>{addPoint('energy',100);addPoint('full',1,s.me)})),btn('发动',()=>point('cast',1,s.me)),btn('耗尽',()=>point('energy',0)));
   info('入镜已经发动时保留余量。唱针抬起再落回，与满槽是两件事。');
+  info('仅限非商用。使用他人动图前请核对授权并署名。');
   list(local.filter(e=>['full','cast','energy'].includes(e.kind)),e=>e.kind==='energy'?e.v+'%':e.kind==='cast'?'发动':'满槽')
  }else if(page==='音乐'){
   title('音乐与画面共用一条时间线');
@@ -235,11 +253,14 @@ function panel(){
   let style=w?.style||'relay';
   const opt=select(kinds,style,x=>style=x);opt.className='wide';row(opt);
   row(btn('把复亮放在当前帧',()=>{
-   if(style==='quad04'&&![1,2,3,4].every(n=>local.some(e=>e.kind==='action'&&e.count===n&&e.t<=time)))return hint('需要四条本人的确认，先检查动作页。');
+   if(style==='quad04'&&!fourConfirmed(s,local,time))return hint('需要四条本人的确认，先检查动作页。');
    edit(()=>{P.wipes=P.wipes.filter(x=>!onClip(x));s.sweeps=[time];s.isQuad=style==='quad04';P.wipes.push({t:time,style,sourceId:s.sourceId});P.wipes.sort((a,b)=>a.t-b.t)})
   },'accent'),btn('撤掉',()=>edit(()=>{P.wipes=P.wipes.filter(x=>!onClip(x));s.sweeps=[];s.isQuad=false})));
   info('找原生 WIPEOUT 字样。整队清空用赤金叉，破罩信息密集时试墨压波，04 只给实际四杀。每镜最多一组。');
-  title('本镜新增 '+local.filter(e=>e.count).length+' 条本人通知');
+  if(s.carry){
+   const added=local.filter(e=>e.count).length;
+   row('入镜已有',String(s.carry),'新增',String(added),'累计',String(s.carry+added));
+  } else title('本镜新增 '+local.filter(e=>e.count).length+' 条本人通知');
   info('实时页只看 HUD。完整演出和字幕请在导出的 MP4 里看。');
   list(local.filter(e=>e.count),e=>verbs[e.v]+' ×'+e.count)
  }else if(page==='图层'){
@@ -380,6 +401,7 @@ function readEdits(data) {
   });
   shot.sweeps = [];
   shot.isQuad = false;
+  shot.carry = integer(source.carry ?? 0, 0, 3);
   return shot;
  });
  const events = listOf(data.events, 50000).map(event => {
@@ -402,7 +424,7 @@ function readEdits(data) {
   if (!shot || shot.sweeps.length) invalid();
   shot.sweeps = [t];
   shot.isQuad = style === 'quad04';
-  if (shot.isQuad && ![1,2,3,4].every(n => events.some(e => e.k===shot.k && e.count===n && e.t<=t))) invalid();
+  if (shot.isQuad && !fourConfirmed(shot,events,t)) invalid();
   return {t, style, sourceId: shot.sourceId};
  });
  const layers = {};

@@ -134,10 +134,10 @@ def _next_strip(stream, index):
         raise ValueError(f'第 {index} 帧图层大小异常。')
     encoded = stream.read(size)
     if (len(encoded) != size or not encoded.startswith(PNG_START)
-            or struct.unpack('>II',encoded[16:24]) != (WIDTH,218)):
-        raise ValueError(f'第 {index} 帧应为 1280×218 的 PNG。')
+            or struct.unpack('>II',encoded[16:24]) != (WIDTH,280)):
+        raise ValueError(f'第 {index} 帧应为 1280×280 的 PNG。')
     strip = cv2.imdecode(np.frombuffer(encoded,np.uint8),cv2.IMREAD_UNCHANGED)
-    if strip is None or strip.shape != (218,WIDTH,4) or strip.dtype != np.uint8:
+    if strip is None or strip.shape != (280,WIDTH,4) or strip.dtype != np.uint8:
         raise ValueError(f'第 {index} 帧缺少有效的 8 位透明通道。')
     return strip
 
@@ -179,7 +179,7 @@ def export(project_path, seq_path, output_mov):
             t = tick / 48000
             scene = project['scenes'][bisect_right(starts,t+1.e-8)-1]
             canvas.fill(0)
-            canvas[:218] = _next_strip(stream,index)
+            canvas[:280] = _next_strip(stream,index)
             if mask is not None and _has_bar(source,tick):
                 _signature(mask,canvas,scene,t)
             compose.label(canvas,scene,t,project,place=_place)

@@ -6,6 +6,24 @@
   const originalText = new WeakMap();
   const placeholders = new WeakMap();
   const terms = new Map([
+    ["宽滚筒", ["寬滾筒", "Big Swig Roller", "ワイドローラー"]],
+    ["回旋泼桶", ["迴旋潑桶", "Sloshing Machine", "スクリュースロッシャー"]],
+    ["远距爆破枪", ["遠距爆破槍", "Range Blaster", "ロングブラスター"]],
+    ["宽滚筒击倒", ["寬滾筒擊倒", "Big Swig Roller splat", "ワイドローラーで撃破"]],
+    ["回旋泼桶击倒", ["迴旋潑桶擊倒", "Sloshing Machine splat", "スクリュースロッシャーで撃破"]],
+    ["远距爆破枪击倒", ["遠距爆破槍擊倒", "Range Blaster splat", "ロングブラスターで撃破"]],
+
+    ["入镜已有", ["入鏡已有", "Prior splats", "開始時の撃破数"]],
+    ["确认起数", ["確認起始數", "Set starting count", "開始数を設定"]],
+    ["本镜主武器原图", ["本鏡主武器原圖", "Main weapon image", "メイン画像"]],
+    ["新增", ["新增", "New", "追加"]],
+    ["累计", ["累計", "Total", "累計"]],
+    ["碳刷", ["碳刷", "Carbon Roller", "カーボンローラー"]],
+    ["碳刷击倒", ["碳刷擊倒", "Carbon Roller splat", "カーボンローラーで撃破"]],
+    ["只承接已核实的同一波本人击倒。确认后按顺序重排本镜累计，起数不补音效。", ["只計入已確認的同一波個人擊倒。設定時會重排本鏡累計，起始數不補音效。", "Only include verified earlier splats in this streak. This renumbers this clip without adding a hit sound.", "同じ連続撃破で確認済みの数だけ指定します。累計のみを振り直し、効果音は追加しません。"]],
+    ["图标和动作仍在补全。只用有权使用的非商用图片或 GIF。", ["圖示與動作仍在補齊。僅使用有權用於非商業展示的圖片或 GIF。", "Some icons and actions are pending. Use only images and GIFs cleared for noncommercial use.", "一部のアイコン・動作は未対応です。非商用利用の権利がある画像・GIF のみ使用してください。"]],
+    ["仅限非商用。使用他人动图前请核对授权并署名。", ["僅限非商用。使用他人動圖前請確認授權並標明作者。", "Noncommercial use only. Check permission and credit GIF creators.", "非商用限定。GIF の使用許諾を確認し、作者を明記してください。"]],
+
     ["Invalid project path", ["專案路徑無效。","Invalid project path.","プロジェクトの場所が無効です。"]],
     ["Invalid number of shots", ["鏡頭數量無效。","Invalid clip count.","カット数が無効です。"]],
     ["Too many events", ["事件數量超出上限。","Too many events.","イベント数が上限を超えています。"]],
