@@ -1,6 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>polo / 对战剪辑台</title><link rel="stylesheet" href="studio.css">
-<header><div class="brand">polo<span> / 34</span></div><strong id="project"></strong><button id="help" class="push">委托助手</button><label for="read">打开工程</label><input hidden id="read" type="file" accept=".json"><button id="save">保存工程</button><button class="accent" id="deliver">导出</button></header>
+<header><div class="brand">polo<span> / 35</span></div><strong id="project"></strong><select id="locale" class="push" aria-label="语言" translate="no">
+<option value="zh-CN" lang="zh-CN">简体中文</option>
+<option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+<option value="en" lang="en">English</option>
+<option value="ja" lang="ja">日本語</option>
+</select><button id="help">委托助手</button><label for="read">打开工程</label><input hidden id="read" type="file" accept=".json"><button id="save">保存工程</button><button class="accent" id="deliver">导出</button></header>
 <main><section>
 <nav><div id="views"><button id="before">底片</button><button id="live" class="sel">调界面</button><button id="after">看合成</button></div><span class="push" id="spot"></span></nav>
 <div id="stage"><video id="film" muted playsinline></video><canvas id="display" width="1280" height="720"></canvas></div>
@@ -10,4 +15,4 @@
 <audio id="song" preload="auto"></audio><input type="file" hidden id="attach">
 <dialog id="modal"><h2></h2><div id="explain"></div><button id="ok" class="accent">关闭</button></dialog>
 <style>@font-face{font-family:InkDigits;src:local("Splatfont 2"),local("Splatfont2"),url("font.ttf")}</style>
-<canvas id="canvas" width="1280" height="218" hidden></canvas><script src="static/kits.js"></script><script src="static/art.js"></script><script src="static/model.js"></script><script src="static/modes.js"></script><script src="static/voice.js"></script><script src="static/four.js"></script><script src="static/onair.js"></script><script src="static/orbit.js"></script><script src="static/glass.js"></script><script src="master34.js"></script><script src="core.js"></script><script src="studio.js"></script></html>
+<canvas id="canvas" width="1280" height="218" hidden></canvas><script src="static/kits.js"></script><script src="static/art.js"></script><script src="static/model.js"></script><script src="static/modes.js"></script><script src="static/voice.js"></script><script src="static/four.js"></script><script src="static/onair.js"></script><script src="static/orbit.js"></script><script src="static/glass.js"></script><script src="master34.js"></script><script src="core.js"></script><script src="i18n.js"></script><script src="studio.js"></script></html>

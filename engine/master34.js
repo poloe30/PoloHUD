@@ -280,15 +280,155 @@ async function preloadDisc(){
   let img=new Image();img.src='data:image/png;base64,'+d.src;await img.decode();return {img,end:d.end,y:d.y}
  }))));
 }
-function discNeedle(){
- const cfg=P.vinyl,t=tm;
- if(!cfg.active)return;
- const nearest=cfg.changes.slice(1).reduce((best,z)=>Math.abs(t-z)<Math.abs(t-best)?z:best,1e5),change=nearest,a0=smooth((t-cfg.changes[0])/(.9*cfg.land)),
- lift=smooth((t-change+.52)/.32)*(1-smooth((t-change+.17)/.44));
- let eject=smooth((t-(P.length+.5))/.49);
- let touch=a0*(1-lift)*(1-eject),i=Math.max(0,cfg.changes.findLastIndex(v=>t>=v));
- const c=['#ff88b7','#b1f478','#ffaf64','#4ac8ef','#ffba58','#ffd76e'][i%6],pale=tint20(c,'#ffffff',.72);
- const angle=cfg.spin*tau/60*t;
+// A cover cue is independent of the scene cut. The same face across several
+// scenes keeps its animation clock, including scrubbing and frame-by-frame export.
+let discCues = [];
+
+function rebuildCoverCues() {
+  const maximum = P.vinyl.covers.length;
+  const choices = new Map([[0, 0]]);
+  P.vinyl.changes.forEach((time, index) => {
+    if (index < maximum) choices.set(time, index);
+  });
+  for (const scene of P.scenes) {
+    if (Number.isInteger(scene.coverIndex) && scene.coverIndex >= 0 && scene.coverIndex < maximum) {
+      choices.set(scene.t, scene.coverIndex);
+    }
+  }
+  discCues = [];
+  for (const [start, face] of [...choices.entries()].sort((a, b) => a[0] - b[0])) {
+    if (discCues.at(-1)?.face === face) continue;
+    const vinylAt = seconds => seconds >= 0 && curr(seconds).dialStyle === 'vinyl';
+    const transition = start > 0 && vinylAt(start - .0001) && vinylAt(start);
+    discCues.push({ start, face, transition });
+  }
+
+  // Bound short changes by both neighbors, so a new transition never
+  // interrupts the first one before its returning needle has landed.
+  for (let i = 1; i < discCues.length; i++) {
+    const cue = discCues[i];
+    const next = discCues[i + 1]?.start ?? P.length;
+    cue.span = Math.min(1, (cue.start - discCues[i - 1].start) / 1.08, (next - cue.start) / 1.08);
+  }
+}
+
+function coverAt(seconds) {
+  if (!discCues.length) rebuildCoverCues();
+  let low = 0;
+  let high = discCues.length;
+  while (low + 1 < high) {
+    const middle = (low + high) >> 1;
+    if (discCues[middle].start <= seconds + 1e-7) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+function coverFrame(cue, seconds) {
+  const age = Math.max(0, seconds - cue.start);
+  const replacement = media['cover' + cue.face] || media.recordCover;
+  if (replacement) return { img: mediaFrame(replacement, age), y: 0 };
+  const frames = window.covers24[cue.face];
+  const time = (age * 1000) % frames.at(-1).end;
+  return frames.find(frame => frame.end > time) || frames[0];
+}
+
+const labelColors = ['#ff88b7', '#b1f478', '#ffaf64', '#4ac8ef', '#ffba58', '#ffd76e'];
+function sleeveColor(cue) {
+  return labelColors[cue.face % labelColors.length];
+}
+
+function drawSleeve(cue, seconds, angle) {
+  const ink = sleeveColor(cue);
+  const edge = tint20(ink, '#ffffff', .72);
+  const label = C.createLinearGradient(-17, -21, 12, 23);
+  label.addColorStop(0, edge);
+  label.addColorStop(.58, ink);
+  label.addColorStop(1, cue.face ? '#0c908d' : '#d94913');
+  dot(0, 0, 23.8, label, edge, 1.25);
+  C.save();
+  C.beginPath();
+  C.arc(0, 0, 23, 0, tau);
+  C.clip();
+  for (let i = 0; i < 10; i++) {
+    const start = angle + i * tau / 10;
+    arc(0, 0, 22, start, start + .28, '#ffffff86', 2.6);
+  }
+  const { img, y } = coverFrame(cue, seconds);
+  const size = 46 / Math.max(img.width, img.height);
+  const width = img.width * size;
+  const height = img.height * size;
+  C.shadowColor = '#181323cc';
+  C.shadowBlur = 2;
+  C.shadowOffsetY = 1;
+  C.drawImage(img, -width / 2, 1.4 * y - height / 2, width, height);
+  C.restore();
+}
+
+function changeSleeve(index, seconds, elapsed, angle) {
+  const current = discCues[index];
+  const previous = discCues[index - 1];
+  const phase = smooth((elapsed + .30) / .60);
+  const kind = index % 5;
+  const spring = 1 + .08 * Math.sin(phase * 3 * Math.PI) * Math.sin(phase * Math.PI);
+  C.save();
+  C.beginPath();
+  C.arc(0, 0, 24.5, 0, tau);
+  C.clip();
+  // The ink field keeps the hub opaque during the edge-on part of a flip.
+  dot(0, 0, 24.5, tint20(sleeveColor(previous), sleeveColor(current), phase));
+  if (kind === 2 || kind === 4) {
+    // Alternate the horizontal and vertical axes. A short specular streak
+    // follows the moving fold, rather than brightening the entire scene.
+    const facing = Math.cos(Math.PI * phase);
+    const thickness = Math.max(.045, Math.abs(facing));
+    C.save();
+    C.rotate(.12 * Math.sin(tau * phase));
+    C.scale(kind === 2 ? thickness : spring, kind === 4 ? thickness : spring);
+    drawSleeve(facing > 0 ? previous : current, seconds, angle);
+    C.restore();
+    const shine = clamp((1 - thickness) * .75);
+    C.save();
+    C.globalAlpha *= shine;
+    if (kind === 4) C.rotate(Math.PI / 2);
+    C.fillStyle = '#fff';
+    C.fillRect(-1, -23, 2, 46);
+    C.restore();
+  } else {
+    const bearing = index * 2.399;
+    for (const side of [0, 1]) {
+      const distance = phase - side;
+      const alpha = 1 - Math.abs(distance);
+      if (!alpha) continue;
+      C.save();
+      if (kind === 0) {
+        C.scale(alpha * spring, alpha * spring);
+        C.rotate(distance * 1.65);
+      } else {
+        C.translate(48 * distance * Math.cos(bearing), 48 * distance * Math.sin(bearing));
+        C.rotate(distance * (kind === 3 ? 1.02 : .24));
+      }
+      drawSleeve(side ? current : previous, seconds, angle);
+      C.restore();
+    }
+  }
+  C.restore();
+}
+
+function discNeedle() {
+  const cfg = P.vinyl;
+  if (!cfg.active) return;
+  const t = tm;
+  const active = coverAt(t);
+  const next = discCues[active + 1];
+  const boundary = next?.transition && next.start - t <= .52 * next.span ? active + 1 : active;
+  const change = discCues[boundary];
+  const elapsed = change.transition ? (t - change.start) / change.span : Infinity;
+  const lift = smooth((elapsed + .52) / .32) * (1 - smooth((elapsed + .17) / .44));
+  const lowering = Math.min(.9 * cfg.land, (discCues[1]?.start ?? P.length) * .7);
+  const touch = smooth(t / Math.max(lowering, .001)) * (1 - lift);
+  const pale = tint20(sleeveColor(discCues[active]), '#ffffff', .72);
+  const angle = cfg.spin * tau / 60 * t;
  C.save();
  // The edge of the disc clears the inner ends of every original gauge tick.
  let body=C.createRadialGradient(-9,-8,3,0,0,35);
@@ -299,41 +439,9 @@ function discNeedle(){
  for(let n=0;n<2;n++)for(let [x,a] of [[0,0],[.12,.07],[.2,.37],[.25,.09],[.29,.29],[.4,0],[.5,0]])facets.addColorStop(n*.5+x,colored('#bcd6ff',a));
  dot(0,0,34.1,facets);
  for(let n=0;n<3;n++)arc(0,0,32.6,angle+tau*n/3,angle+tau*n/3+.25,colored(pale,.83),1.1);
- const select=S.coverIndex??i,frames=window.covers24[select],stamp=(Math.max(0,t-(cfg.changes[select]??0))*1000)%frames.at(-1).end;
- let fr=frames.find(f=>f.end>stamp)||frames[0];
- const r=23.8;
- C.save();let pop=1-.29*Math.exp(-Math.abs(t-change)*18);
- C.scale(pop,pop);
- let g=C.createLinearGradient(-17,-21,12,23);
- g.addColorStop(0,pale);g.addColorStop(.58,c);g.addColorStop(1,i?'#0c908d':'#d94913');
- dot(0,0,r,g,pale,1.25);
- C.beginPath();C.arc(0,0,r-.8,0,tau);C.clip();
- for(let n=0;n<10;n++){
-  let ex=angle+n*tau/10;
-  arc(0,0,22,ex,ex+.28,'#ffffff86',2.6)
- }
- if(!overlay('cover'+select,0,0,46,46)&&!overlay('recordCover',0,0,46,46)){
-  function sleeve(j,k,dx,dy,spin,sx,sy){
-    C.save();C.translate(dx,dy);C.rotate(spin);C.scale(sx,sy);
-    const arr=window.covers24[j],ms=Math.max(0,t-(cfg.changes[j]??0))*1000%arr.at(-1).end;
-    const f=arr.find(v=>v.end>ms)||arr[0],fit=(j===1?46:42)/Math.max(f.img.width,f.img.height);
-    let w=f.img.width*fit,h=f.img.height*fit;
-    C.shadowColor='#181323cc';C.shadowBlur=2;C.shadowOffsetY=1;
-    C.drawImage(f.img,-w*.5,1.4*f.y-h*.5,w,h);C.restore()
-  }
-  let j=cfg.changes.indexOf(change);
-  if(S.coverIndex!=null||j<1||Math.abs(t-change)>.30)sleeve(select,1,0,0,0,1,1);
-  else{
-    const phase=smooth((t-change+.3)/.6),ang=j*2.399;
-    for(let q=0;q<2;q++){
-      let d=phase-q,sc=1-Math.abs(d),kind=j%5;
-      let r=kind===0?0:kind===1?60:kind===2?0:52;
-      sleeve(j-1+q,sc,d*r*Math.cos(ang),d*r*Math.sin(ang),kind===2?d*3.8:kind===3?d*.76:0,kind===0?sc*sc:kind===2?sc:1,kind===2?sc:kind===4?sc:1)
-    }
-  }
+  if (Math.abs(elapsed) <= .30) changeSleeve(boundary, t, elapsed, angle);
+  else drawSleeve(discCues[active], t, angle);
 
- }
- C.restore();
  if(!cfg.needle){C.restore();return}
  // Sub-weapon pivot and bent aluminum arm. Its cartridge sits on the black grooves.
  const pivotX=-44,pivotY=-43;
@@ -352,8 +460,8 @@ function discNeedle(){
    C.translate(-.92,0);path(curve,null,'#ffffff',.8);C.translate(.92,0);
    at(16,49,()=>{
     box(-4.4,-6,9.6,14,1.7,'#181823','#e6edf3',1);
-    box(-3,-1,6.5,7,1.3,c);dot(0,7,1.6,'#fff');
-    airy(0,8,7,7,pale,.18+.62*Math.exp(-Math.abs(t-(i?change+.27:cfg.land))*10))
+    box(-3,-1,6.5,7,1.3,sleeveColor(discCues[active]));dot(0,7,1.6,'#fff');
+    airy(0,8,7,7,pale,.18+.62*Math.exp(-Math.abs(change.transition ? elapsed-.27 : t-cfg.land)*10))
    },-.65)
  },0);
  dot(pivotX,pivotY,10.6,'#2a2a38','#dde0ea',1.3);

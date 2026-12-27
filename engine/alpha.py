@@ -17,7 +17,7 @@ WIDTH, HEIGHT = 1280, 720
 REFERENCE = 1920
 SCALE = WIDTH / REFERENCE
 PNG_START = b'\x89PNG\r\n\x1a\n'
-APP = Path(__file__).resolve().parent
+APP = Path.cwd().resolve()
 
 
 def _timing(project):

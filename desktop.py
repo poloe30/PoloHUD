@@ -16,32 +16,30 @@ ENGINE = ROOT / 'engine'
 SESSIONS = ROOT / 'sessions'
 
 
+if sys.flags.isolated:
+    sys.path.insert(0, str(ROOT))
+
+
 def choose():
-    try:
-        from tkinter import Tk, filedialog
-    except ImportError:
-        raise SystemExit('当前 Python 缺少 Tk。可以把 MP4 直接拖到「导入.cmd」，或改用带 Tk 的 Python。')
-    ui = Tk()
-    ui.withdraw()
-    ui.attributes('-topmost', True)
-    def pick(title, types):
-        return filedialog.askopenfilename(parent=ui, title=title, filetypes=types)
-    try:
-        v = pick('1 / 3   选择 16∶9 游戏录像', [('MP4', '*.mp4')])
-        if not v:
-            raise SystemExit('取消导入，原工程保留。')
-        a = pick('2 / 3   选择配乐或混音，取消沿用录像声音', [('音频', '*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.aif *.aiff')])
-        l = pick('3 / 3   选择 UTF-8 歌词，取消跳过', [('歌词', '*.lrc')])
-        return v, a, l
-    finally:
-        ui.destroy()
+    from windows_dialogs import choose_files
+    return choose_files()
 
 
 def open_inputs(names):
     import prepare
     if not names:
         names = choose()
-    files = [Path(n).resolve(strict=True) for n in names if n and n != '-']
+    files = []
+    for name in names:
+        if not name or name == '-':
+            continue
+        path = Path(name)
+        if path.drive.startswith("\\\\") or ":" in str(path)[len(path.drive):]:
+            raise ValueError("Choose a file on a local disk.")
+        path = path.resolve(strict=True)
+        if path.drive.startswith("\\\\"):
+            raise ValueError("Choose a file on a local disk.")
+        files.append(path)
     videos = [p for p in files if p.suffix.lower() == '.mp4']
     music = [p for p in files if p.suffix.lower() in prepare.AUDIO]
     lyrics = [p for p in files if p.suffix.lower() == '.lrc']
@@ -83,6 +81,8 @@ def ingest(names):
     import prepare
     video, song, lrc = open_inputs(names)
     tag = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+    if SESSIONS.resolve() != SESSIONS:
+        raise ValueError('Invalid sessions directory')
     s = SESSIONS/tag
     s.mkdir(parents=True, exist_ok=False)
     print('新工程', s, flush=True)
@@ -90,20 +90,16 @@ def ingest(names):
     meta = json.loads((s/'import.json').read_text('utf8'))
     project = make_project(meta)
     project['sessionId'] = tag
-    manifest = json.loads((ROOT/'engine.json').read_text('utf8'))
-    for name in manifest:
-        src = (ENGINE/name).resolve(strict=True)
-        dst = (s/name).resolve()
-        if not src.is_relative_to(ENGINE) or not dst.is_relative_to(s) or src.suffix not in {'.py','.js','.css','.html','.txt'}:
-            raise ValueError('网页程序目录不完整，请重新解压。')
-        dst.parent.mkdir(exist_ok=True, parents=True)
-        with src.open('rb') as fin, dst.open('xb') as fout:
-            shutil.copyfileobj(fin, fout)
     store(s/'config.json', {'name':'我的录像   /   '+tag[:15], 'before':True, 'result':False})
     store(s/'project.json', project)
-    (SESSIONS/'current.txt').write_text(tag,encoding='utf8')
-    print('导入完成。双击「启动.cmd」打开这次导入。')
+    pointer = SESSIONS/'current.txt'
+    if pointer.resolve() != pointer:
+        raise ValueError('Invalid project pointer')
+    with pointer.open('w', encoding='utf8') as output:
+        output.write(tag)
+    print('导入完成 / Import complete', flush=True)
     print('请按实际对局选择模式。默认保留原生界面。')
+    return tag
 
 
 def launch(session, hidden):
@@ -115,28 +111,40 @@ def launch(session, hidden):
     if not re.fullmatch('[0-9]{8}-[0-9]{6}-[0-9]{6}', session):
         raise ValueError('工程编号无效。')
     s = (SESSIONS / session).resolve()
-    if not s.is_relative_to(SESSIONS) or not (s/'project.json').is_file():
+    if s != SESSIONS/session or not (s/'project.json').is_file():
         raise ValueError('没有找到完整工程。')
-    print('打开',s,'\n请保留此窗口，退出时按 Ctrl+C。',flush=True)
-    return subprocess.call([sys.executable, '-B','-X','utf8','server.py'] + (['--no-browser'] if hidden else []), cwd=s)
+    print('PoloHUD 35    |    Keep this window open.    Ctrl+C to stop.',flush=True)
+    command = [sys.executable, '-B', '-X', 'utf8', str(ENGINE/'server.py'), session]
+    if hidden:
+        command.append('--no-browser')
+    return subprocess.call(command, cwd=ROOT)
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('action', choices=['open','import'])
+    p.add_argument('action', choices=['open','import','start'])
     p.add_argument('inputs',nargs='*')
     p.add_argument('--no-browser',action='store_true')
     args = p.parse_args()
     if sys.version_info < (3,10):
         raise SystemExit('请安装 Python 3.10 或更高版本。')
-    if not shutil.which('ffmpeg'):
+    binary = ROOT/'runtime/ffmpeg.exe' if os.environ.get('POLO_PORTABLE') == '1' else shutil.which('ffmpeg')
+    if not binary or not Path(binary).is_file():
         raise SystemExit('没有找到 FFmpeg，请把包含 ffmpeg.exe 的 bin 文件夹加入 PATH 后重新打开。')
     try:
         import av, cv2, numpy, PIL
     except ImportError as e:
         raise SystemExit(f'缺少依赖 {e}。请运行 python -m pip install -r requirements.txt。')
+    if args.action == 'start':
+        action = 'import'
+        if not args.inputs and (SESSIONS/'current.txt').is_file():
+            from windows_dialogs import ask
+            action = ask()
+        tag = ingest(args.inputs) if action == 'import' else None
+        return launch(tag, args.no_browser)
     if args.action == 'import':
-        return ingest(args.inputs)
+        ingest(args.inputs)
+        return 0
     return launch(args.inputs[0] if args.inputs else None, args.no_browser)
 
 

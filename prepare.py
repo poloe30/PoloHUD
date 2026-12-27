@@ -20,6 +20,20 @@ import uuid
 import av
 import numpy as np
 
+def ffmpeg_path():
+    if os.environ.get('POLO_PORTABLE') == '1':
+        return str(Path(__file__).resolve().parent / 'runtime/ffmpeg.exe')
+    binary = shutil.which('ffmpeg')
+    if not binary:
+        raise FileNotFoundError('FFmpeg')
+    return str(Path(binary).resolve())
+
+
+def open_input(source):
+    options = {'protocol_whitelist': 'file', 'format_whitelist': 'mov,mp4,m4a,3gp,3g2,mj2,wav,ogg,aac,mp3,flac,aiff'}
+    return av.open(str(source), options=options)
+
+
 RATE = 48000
 HOP = 400
 AUDIO = {'.wav', '.m4a', '.mp3', '.aac', '.flac', '.ogg', '.opus', '.aif', '.aiff'}
@@ -40,7 +54,7 @@ def require(condition, message):
 
 
 def encode_picture(source, target):
-    with av.open(str(source)) as reader:
+    with open_input(source) as reader:
         require(reader.streams.video, '源录像缺少视频流。')
         stream = reader.streams.video[0]
         sar = stream.sample_aspect_ratio or Fraction(1)
@@ -124,20 +138,23 @@ def encode_picture(source, target):
 def audio_and_bands(source, target, length):
     # Decode to one aligned stereo signal. Spectral rows always advance by
     # 400 samples, regardless of the source's picture rate or local ramps.
-    decode = ['ffmpeg', '-v', 'error', '-nostdin', '-xerror', '-i', str(source), '-map', '0:a:0',
+    decode = [ffmpeg_path(), '-v', 'error', '-nostdin', '-xerror', '-i', str(source), '-map', '0:a:0',
               '-af', f'aresample={RATE},atrim=end_sample={length}', '-ac', '2', '-ar', str(RATE), '-f', 'f32le', '-']
-    encode = ['ffmpeg', '-v', 'error', '-nostdin', '-n', '-f', 'f32le', '-ac', '2', '-ar', str(RATE),
+    encode = [ffmpeg_path(), '-v', 'error', '-nostdin', '-n', '-f', 'f32le', '-ac', '2', '-ar', str(RATE),
               '-i', '-', '-c:a', 'aac', '-b:a', '256k', '-movie_timescale', str(RATE),
               '-movflags', '+faststart', str(target)]
     if source is None:
         decode[decode.index('-i'):decode.index('-map')] = ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
     elif Path(source).suffix.lower() == '.mp4':
         # Preserve the original audio/video start offset even when one stream starts late.
-        with av.open(str(source)) as check:
+        with open_input(source) as check:
             v, a = check.streams.video[0], check.streams.audio[0]
             gap = round(((a.start_time or 0)*a.time_base - (v.start_time or 0)*v.time_base)*RATE)
         adjust = f'adelay={gap}S:all=1,' if gap>=0 else f'atrim=start_sample={-gap},'
         decode[decode.index('-af')+1] = f'aresample={RATE},'+adjust+f'apad,atrim=end_sample={length}'
+    if source is not None:
+        index = decode.index('-i')
+        decode[index:index] = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2,wav,ogg,aac,mp3,flac,aiff']
     rows = math.ceil(length / HOP)
     banks = [(3072, np.geomspace(46, 14300, 33)), (2400, [35, 118]),
              (1152, [185, 2700]), (768, [3900, 14600])]
@@ -237,6 +254,7 @@ def stamp(match):
 def lyrics(file, length):
     if file is None:
         return []
+    require(file.stat().st_size <= 4 * 1024 * 1024, 'LRC exceeds 4 MB')
     raw = file.read_text('utf-8-sig')
     offsets = OFFSET.findall(raw)
     shift = -int(offsets[-1]) / 1000 if offsets else 0
@@ -247,6 +265,7 @@ def lyrics(file, length):
             continue
         body = LINE.sub('', line).strip()
         words = list(WORD.finditer(body))
+        require(len(starts) <= 256 and len(body) <= 4096 and len(words) <= 512, 'LRC line too long')
         units = []
         if words:
             first_text = body[:words[0].start()].strip()

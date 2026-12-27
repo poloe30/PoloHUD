@@ -7,7 +7,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import fx34
 cv2.setNumThreads(1)
-A=Path(__file__).resolve().parent
+A=Path.cwd().resolve()
 T=Fraction(1,48000)
 def read(p):return p.read_text('utf-8-sig')
 def clamp(x):return min(1.,max(0.,x))
@@ -163,5 +163,8 @@ def mux(movie,out):
  with av.open(str(movie)) as v:
   scale=str(v.streams.video[0].time_base.denominator)
 
- cmd=['ffmpeg','-n','-v','error','-nostdin','-i',str(movie),'-i',str(A/'input/mix.m4a'),'-map','0:v','-map','1:a','-c','copy','-video_track_timescale',scale,'-movie_timescale','48000','-movflags','+faststart',str(out)]
+ import shutil
+ binary = Path(__file__).resolve().parents[1]/'runtime/ffmpeg.exe' if os.environ.get('POLO_PORTABLE') == '1' else shutil.which('ffmpeg')
+ if not binary:raise FileNotFoundError('FFmpeg')
+ cmd=[str(binary),'-n','-v','error','-nostdin','-i',str(movie),'-i',str(A/'input/mix.m4a'),'-map','0:v','-map','1:a','-c','copy','-video_track_timescale',scale,'-movie_timescale','48000','-movflags','+faststart',str(out)]
  sp.run(cmd,check=True)

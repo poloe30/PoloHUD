@@ -3,7 +3,7 @@ const film=$('film'),player=$('song'),vis=$('display');
 let page='对局',show='live',atFrame=0,slot=4,pickLayer='clock',dirty=false,rolling=false;
 let undo=[],template,frameUrls,baseData;
 const options={turf:'涂地',zone:'区域',clam:'蛤蜊',tower:'推塔',fish:'鱼虎'};
-const verbs={dive:'潜墨',rise:'出墨',wall:'蹬墙',swim:'游动',roll:'滚行',fire:'开火',throw:'投掷',marker:'标记器',raiseRPG:'抬炮',launch:'出膛',shot:'小枪击倒',special:'大招击倒',roller:'滚筒击倒',sub:'副武器击倒',snipe:'狙击倒'};
+const verbs={dive:'潜墨',rise:'出墨',wall:'蹬墙',swim:'游动',roll:'滚行',fire:'开火',throw:'投掷',marker:'标记器',raiseRPG:'抬炮',launch:'出膛',shot:'小枪击倒',special:'大招击倒',roller:'滚筒击倒',blaster:'爆破枪击倒',saber:'刮水刀击倒',sub:'副武器击倒',snipe:'狙击倒'};
 const statuses={up:'在场',dead:'阵亡',ready:'就绪',active:'发动'};
 const captions={L:'我方队列',R:'敌方队列',clock:'时间',left:'左声谱',right:'右声谱',icon:'动作',dial:'大招盘',words:'歌词'};
 const kinds={relay:'赤金四叉',pressure:'墨压波',quad04:'四杀 04',relief:'浮雕掠光'};
@@ -28,7 +28,9 @@ function info(s){$('panel').append(node('small',s))}
 function input(type,value){const n=node('input');n.type=type;n.value=value;n.className='field';return n}
 function select(values,current,fn){const n=node('select');for(const [v,name] of Object.entries(values))n.append(new Option(name,v));n.value=current;n.onchange=()=>fn(n.value);return n}
 function menu(label,obj,key,values){row(label,select(values,obj[key],v=>edit(()=>obj[key]=v)))}
-function numeric(lo,hi,value,step=1){const n=input('number',value);Object.assign(n,{min:lo,max:hi,step});return n}
+function numeric(lo,hi,value,step=1){const n=input('number',value);Object.assign(n,{min:lo,max:hi,step});
+ n.onchange=()=>{n.value=clamp(Math.round((+n.value||0)/step)*step,lo,hi)};
+ return n}
 function range(label,obj,key,l,h,step){
  const n=input('range',obj[key]),o=node('b',String(obj[key]),'time');
  Object.assign(n,{min:l,max:h,step});n.value=obj[key];n.onpointerdown=()=>checkpoint();
@@ -45,7 +47,7 @@ function seekSec(t){let i=indexAt(t);jump(stampAt(i)<t-1e-5?i+1:i)}
 function switchMode(v){
  const old=time;stop();show=v;vis.hidden=v!=='live';
  for(const n of ['before','live','after'])$(n).classList.toggle('sel',v===n);
- const url=v==='after'?window.resultSource:'/input/clean.mp4';
+ const url=v==='after'?window.resultSource:'input/clean.mp4';
  film.src=url;film.currentTime=old;
  if(v==='after')hint('本次最近一次导出的 MP4。修改后需再次导出。');
  else if(v==='before')hint('底片保留原生界面。配乐与实机声沿用本片时间。');
@@ -73,7 +75,12 @@ function draw(){
  for(const [i,button]of [...$('shots').children].entries())button.classList.toggle('sel',i===number()-1);
  $('spot').textContent='镜 '+String(number()).padStart(2,'0')+'　'+options[currentScene().mode]+'　'+fmt(currentScene().t)+' – '+fmt(currentScene().end)+' s';
  if(show!=='live')return;
- render(vis,time);
+ // Composite the same HUD raster used for export, including its crop.
+ render(hud,time);
+ const output=vis.getContext('2d');
+ output.setTransform(1,0,0,1,0,0);
+ output.clearRect(0,0,vis.width,vis.height);
+ output.drawImage(hud,0,0);
  const l=P.layers.words,ctx=vis.getContext('2d'),track=prevOf(P.tracks,time),line=prevOf(P.lyrics,time);
  if(l.on){
   const word=track&&time<track.t+track.len?track.title+'    '+track.artist:line&&time<line.t+line.len?line.units.filter(u=>u[0]<=time-line.t+.000001).map(u=>u[1]).join(''):'';
@@ -95,7 +102,7 @@ function rail(){
 }
 function historyData(){return structuredClone(Object.fromEntries(['scenes','events','wipes','lyrics','layers','tracks','signature','scale','vol','strikes'].map(k=>[k,P[k]])))}
 function checkpoint(){stop();undo.push(historyData());if(undo.length>45)undo.shift()}
-function changed(){dirty=true;if(show!=='live')switchMode('live');rail();draw();panel();hint('已修改。用「保存工程」保留这次调整。')}
+function changed(){rebuildCoverCues();dirty=true;if(show!=='live')switchMode('live');rail();draw();panel();hint('已修改。用「保存工程」保留这次调整。')}
 function edit(fn){checkpoint();fn();changed()}
 function addPoint(kind,v,i=0,count=0){
  const s=currentScene();
@@ -104,7 +111,14 @@ function addPoint(kind,v,i=0,count=0){
  P.events.sort((a,b)=>a.t-b.t);
 }
 function syncLyrics(){
- for(const l of P.lyrics)l.responses=P.events.filter(e=>e.kind==='action'&&e.count&&e.t>=l.t&&e.t<l.t+l.len).map(e=>e.t)
+ const hits = P.events.filter(e=>e.kind==='action' && e.count).map(e=>e.t);
+ let from = 0;
+ for (const line of P.lyrics) {
+  while (from < hits.length && hits[from] < line.t) from++;
+  let to = from;
+  while (to < hits.length && hits[to] < line.t + line.len && to - from < 512) to++;
+  line.responses = hits.slice(from, to);
+ }
 }
 function point(...args){edit(()=>{addPoint(...args);syncLyrics()})}
 function list(data,name,arr=P.events){
@@ -141,7 +155,7 @@ function panel(){
   row(btn('当前帧切新局',()=>{
    if(time<=s.t||time>=s.end)return hint('当前位置已有切点。');
    edit(()=>{
-    const q=structuredClone(s);q.t=time;q.out=atFrame;q.k=1+Math.max(...P.scenes.map(r=>r.k));q.sourceId=0;q.sweeps=[];
+    const q=structuredClone(s);q.t=time;q.out=atFrame;q.k=1+Math.max(...P.scenes.map(r=>r.k));q.sourceId=0;q.sweeps=[];delete q.coverIndex;
     s.end=time;q.players.forEach(player=>player.status='up');q.charge=0;q.score=[100,100];q.pen=[0,0];q.held=[0,0];q.spending=false;q.isQuad=false;
     P.scenes.splice(number(),0,q);
     for(const e of P.events)if(e.t>=time&&e.t<q.end)e.k=q.k;
@@ -165,18 +179,25 @@ function panel(){
   for(const id of ['dive','rise','wall','roll','fire','throw','marker','launch','swim','raiseRPG'])g.append(btn(verbs[id],()=>point('action',id)));
   $('panel').append(g);
   title('看到本人通知，再加击倒');
-  const last=prevOf(local.filter(e=>e.count||e.v==='launch'||e.v==='fire'),time);let id=last?.v==='launch'?'special':last?.count?last.v:'shot';const source=select({shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',snipe:'狙击'},id,v=>id=v);
-  const total=numeric(1,99,(prevOf(local.filter(e=>e.count&&e.t<time-.000001),time)?.count||0)+1);
+  const last=prevOf(local.filter(e=>e.count||e.v==='launch'||e.v==='fire'),time);let id=last?.v==='launch'?'special':last?.count?last.v:'shot';const source=select({shot:'小枪',special:'大招',sub:'副武器',roller:'滚筒',blaster:'爆破枪',saber:'刮水刀',snipe:'狙击'},id,v=>id=v);
+  const total=numeric(1,99,Math.min(99,(prevOf(local.filter(e=>e.count&&e.t<time-.000001),time)?.count||0)+1));
   row(source,total,btn('写入',()=>point('action',id,0,+total.value),'accent'));
   info('同一炮产生两条通知，就在两个起显帧写入。入镜已有的通知不重记。');
   list(local.filter(e=>e.kind==='action'),e=>(verbs[e.v]||e.v)+(e.count?'  ×'+e.count:''))
  }else if(page==='大招'){
   title('外圈跟本局，中心换唱片');
   menu('显示',s,'dialStyle',{native:'本局原盘',vinyl:'唱盘与唱臂',redraw:'独立能量盘'});
-  const ci=s.coverIndex??Math.max(0,P.vinyl.changes.findLastIndex(v=>v<=time));
+  const ci=discCues[coverAt(time)].face;
   row('第 '+(ci+1)+' 面',btn('换图 / GIF',()=>replaceImage('cover'+ci)),btn('还原',()=>restoreImage('cover'+ci)));
   const picker=select(Object.fromEntries(P.vinyl.covers.map((_,i)=>[i,'封面 '+(i+1)])),ci,()=>{});
   row(picker,btn('从本镜换面',()=>edit(()=>s.coverIndex=Number(picker.value))));
+  row(btn('沿用上一镜',()=>edit(()=>{delete s.coverIndex})),btn('回看换面',()=>{
+   const cue=discCues[coverAt(time)];
+   if(!cue.transition)return hint('当前还没有换面，请在新的镜头选择另一面。');
+   if(show!=='live')switchMode('live');
+   seekSec(Math.max(0,cue.start-.7));play()
+  }));
+  info('选择封面后点「从本镜换面」，再点「换图 / GIF」。同一面在全片共用。');
   if(s.dialStyle==='redraw'){menu('副武器',s,'sub',SUBS);menu('大招',s,'special',SPECS)}
   const q=numeric(0,100,Math.round(v.charge));row('电量 %',q,btn('记电量',()=>point('energy',+q.value)));
   row(btn('满槽',()=>edit(()=>{addPoint('energy',100);addPoint('full',1,s.me)})),btn('发动',()=>point('cast',1,s.me)),btn('耗尽',()=>point('energy',0)));
@@ -241,8 +262,26 @@ function panel(){
 }
 function back(){if(undo.length){Object.assign(P,undo.pop());changed()}}
 function choose(accept,fn){const pick=$('attach');pick.accept=accept;pick.value='';pick.onchange=async()=>{if(pick.files.length)try{await fn(pick.files[0])}catch(e){hint(e.message)}};pick.click()}
-function replaceImage(k){choose('image/png,image/gif,image/webp,image/jpeg',async f=>{await attach(k,f);changed()})}
-function restoreImage(k){delete media[k];changed()}
+let readingImage = false;
+function replaceImage(key) {
+ if (readingImage) return hint('正在读取图片…');
+ stop();
+ choose('image/png,image/gif,image/webp,image/jpeg', async file => {
+  readingImage = true;
+  $('deliver').disabled = true;
+  $('attach').disabled = true;
+  hint('正在读取图片…');
+  try {
+   await attach(key, file);
+   changed();
+  } finally {
+   readingImage = false;
+   $('deliver').disabled = false;
+   $('attach').disabled = false;
+  }
+ });
+}
+function restoreImage(k){releaseMedia(k);changed()}
 function saveProject(){
  const link=document.createElement('a');
  link.href=URL.createObjectURL(new Blob([JSON.stringify({...historyData(),sessionId:P.sessionId})],{type:'application/json'}));
@@ -252,7 +291,7 @@ function dialog(title,text){
  const d=$('modal');d.querySelector('h2').textContent=title;$('explain').textContent=text;d.showModal()
 }
 async function post(route,body){
- const r=await fetch('/'+route,{method:'POST',headers:{'X-Polo':'34'},body});const msg=await r.text();if(!r.ok)throw Error(msg);return msg
+ const r=await fetch(route,{method:'POST',headers:{'X-Polo':'34'},body});const msg=await r.text();if(!r.ok)throw Error(msg);return msg
 }
 async function deliver(){
  stop();
@@ -269,36 +308,160 @@ async function deliver(){
    }
    state.textContent=type.value==='alpha'?'正在生成透明层…':'正在合成底片、战况、歌词和声音…';
    const msg=await post((type.value==='alpha'?'alpha/':'finish/')+id,'');if(type.value==='film'){
-     window.resultSource='/export/'+id+'/PoloHUD.mp4';$('after').disabled=false;
+     window.resultSource='export/'+id+'/PoloHUD.mp4';$('after').disabled=false;
     }
     state.textContent=msg;id=null;
   }catch(e){state.textContent=e.message}
   finally{if(id)await post('cancel/'+id,'').catch(()=>{});$('ok').disabled=false}
  },'accent');$('explain').append(type,bar,state,run)
 }
+// Load only editor settings. Keep the active recording, analysis, asset slots
+// and frame clock owned by the current local session.
+function readEdits(data) {
+ const invalid = () => { throw Error('工程数据无效，请重新选择。'); };
+ const bounded = (value, low, high) => {
+  if (!Number.isFinite(value) || value < low || value > high) invalid();
+  return value;
+ };
+ const integer = (value, low, high) => {
+  if (!Number.isInteger(value)) invalid();
+  return bounded(value, low, high);
+ };
+ const listOf = (value, max, min=0) => {
+  if (!Array.isArray(value) || value.length > max || value.length < min) invalid();
+  return value;
+ };
+ const flag = value => {
+  if (typeof value !== 'boolean') invalid();
+  return value;
+ };
+ const textValue = value => {
+  if (typeof value !== 'string' || value.length > 4096) invalid();
+  return value;
+ };
+ const pick = (value, choices) => {
+  if (typeof value !== 'string' || !choices.includes(value)) invalid();
+  return value;
+ };
+ const eventTime = value => bounded(value, 0, P.length);
+ if (data.sessionId && data.sessionId !== P.sessionId) throw Error('请打开与本底片配套的工程 JSON');
+ const inputScenes = listOf(data.scenes, 5000, 1);
+ if (inputScenes.at(-1).end !== P.length) throw Error('请打开与本底片配套的工程 JSON');
+ const sceneById = new Map();
+ const scenes = inputScenes.map((source, i) => {
+  const shot = structuredClone(template);
+  shot.out = integer(source.out, 0, P.ticks.length - 2);
+  shot.t = stampAt(shot.out);
+  shot.end = eventTime(source.end);
+  if (source.t !== shot.t || shot.t >= shot.end || shot.t !== (i ? inputScenes[i-1].end : 0)) invalid();
+  shot.k = integer(source.k, 0, Number.MAX_SAFE_INTEGER);
+  if (sceneById.has(shot.k)) invalid();
+  sceneById.set(shot.k, shot);
+  shot.mode = pick(source.mode, Object.keys(options));
+  shot.color = listOf(source.color, 2, 2).map(c => {
+   if (!/^#[0-9a-f]{6}$/i.test(textValue(c))) invalid();
+   return c;
+  });
+  shot.clockMode = pick(source.clockMode, ['native','remain','up','ot']);
+  shot.dialStyle = pick(source.dialStyle, ['native','vinyl','redraw']);
+  if (source.coverIndex != null) shot.coverIndex = integer(source.coverIndex, 0, P.vinyl.covers.length-1);
+  else delete shot.coverIndex;
+  shot.sub = pick(source.sub, Object.keys(SUBS));
+  shot.special = pick(source.special, Object.keys(SPECS));
+  shot.charge = bounded(source.charge, 0, 100);
+  shot.me = integer(source.me, 0, 7);
+  shot.scoreVisible = flag(source.scoreVisible);
+  for (const key of ['score','pen','held']) {
+   shot[key] = listOf(source[key], 2, 2).map(n => integer(n, 0, 100));
+  }
+  shot.centers = listOf(source.centers, 8, 8).map(n => bounded(n, 0, 1280));
+  listOf(source.players, 8, 8).forEach((player, n) => {
+   shot.players[n].status = pick(player.status, Object.keys(statuses));
+  });
+  shot.sweeps = [];
+  shot.isQuad = false;
+  return shot;
+ });
+ const events = listOf(data.events, 50000).map(event => {
+  const shot = sceneById.get(event.k);
+  const t = eventTime(event.t);
+  if (!shot || t < shot.t || t >= shot.end) invalid();
+  const kind = pick(event.kind, ['state','action','cast','full','energy','score','pen','held']);
+  const i = integer(event.i ?? 0, 0, ['score','pen','held'].includes(kind) ? 1 : 7);
+  let v;
+  if (kind === 'action') v = pick(event.v, Object.keys(verbs));
+  else if (kind === 'state') v = pick(event.v, Object.keys(statuses));
+  else v = bounded(event.v, 0, 100);
+  const count = kind === 'action' ? integer(event.count ?? 0, 0, 99) : 0;
+  return {t, kind, i, v, count, k:shot.k};
+ }).sort((a,b) => a.t-b.t);
+ const wipes = listOf(data.wipes, scenes.length).map(wipe => {
+  const t = eventTime(wipe.t);
+  const style = pick(wipe.style, Object.keys(kinds));
+  const shot = scenes.find(s => s.t <= t && t < s.end);
+  if (!shot || shot.sweeps.length) invalid();
+  shot.sweeps = [t];
+  shot.isQuad = style === 'quad04';
+  if (shot.isQuad && ![1,2,3,4].every(n => events.some(e => e.k===shot.k && e.count===n && e.t<=t))) invalid();
+  return {t, style, sourceId: shot.sourceId};
+ });
+ const layers = {};
+ for (const key of Object.keys(P.layers)) {
+  const layer = data.layers[key];
+  layers[key] = {on:flag(layer.on), x:bounded(layer.x,-220,220), y:bounded(layer.y,-80,66), z:bounded(layer.z,.4,1.7)};
+ }
+ const tracks = listOf(data.tracks, 5000).map(track => ({
+  t:eventTime(track.t), len:bounded(track.len,0,P.length+3),
+  title:textValue(track.title), artist:textValue(track.artist)
+ }));
+ const lyrics = listOf(data.lyrics, 20000).map((line, n) => {
+  const t = eventTime(line.t);
+  const len = bounded(line.len, 0, P.length+3);
+  const motion = pick(line.motion ?? 'drop', ['drop','wave','stamp','flick']);
+  const units = listOf(line.units, 512, 1).map(pair => {
+   const [offset, word] = listOf(pair, 2, 2);
+   return [bounded(offset, 0, P.length), textValue(word)];
+  }).sort((a,b) => a[0]-b[0]);
+  const text = textValue(units.map(unit => unit[1]).join(''));
+  return {n, t, len, motion, units, text, responses:[]};
+ }).sort((a,b) => a.t-b.t);
+ return {scenes, events, wipes, layers, tracks, lyrics, signature:flag(data.signature),
+         scale:bounded(data.scale, .55, 1.35), vol:bounded(data.vol, 0, 2)};
+}
+
 async function enter(){
- await boot();template=structuredClone(P);
+ await boot();template=structuredClone(P.scenes[0]);
  const config=await (await fetch('config.json')).json();
  $('project').textContent=config.name;window.resultSource=config.resultSource;
  $('before').disabled=!config.before;$('after').disabled=!config.result;
  $('before').onclick=()=>switchMode('before');$('live').onclick=()=>switchMode('live');$('after').onclick=()=>switchMode('after');
  $('head').oninput=()=>jump(+$('head').value);$('minus').onclick=()=>jump(atFrame-1);$('plus').onclick=()=>jump(atFrame+1);
  $('go').onclick=play;$('save').onclick=saveProject;$('deliver').onclick=deliver;
- $('read').onchange=async e=>{
-  try{
-   const data=JSON.parse(await e.target.files[0].text());
-   if((data.sessionId&&data.sessionId!==P.sessionId)||!data.scenes?.length||Math.abs(data.scenes.at(-1).end-P.length)>.001||!data.layers||!data.scenes.every(s=>s.t>=0&&s.t<P.length&&options[s.mode]))throw Error('请打开与本底片配套的工程 JSON');
-   checkpoint();for(const k of Object.keys(historyData()))if(Object.hasOwn(data,k))P[k]=data[k];syncLyrics();changed();jump(0)
-  }catch(err){hint(err.message)}
+ $('read').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 16 * 1024 * 1024) return hint('导入的工程超过 16 MB。');
+  stop();
+  try {
+   const edits = readEdits(JSON.parse(await file.text()));
+   checkpoint();
+   Object.assign(P, edits);
+   syncLyrics();
+   changed();
+   jump(0);
+  } catch (error) {
+   hint(error.message === '请打开与本底片配套的工程 JSON' ? error.message : '工程数据无效，请重新选择。');
+  }
  };
  $('help').onclick=async()=>{
   stop();const txt=await(await fetch('agent.txt')).text();dialog('给本地助手的委托',txt);
-  $('explain').append(node('br'),btn('复制委托',async()=>{await navigator.clipboard.writeText(txt);hint('已复制到剪贴板')},'accent'))
+  $('explain').append(node('br'),btn('复制委托',async()=>{await navigator.clipboard.writeText(window.PoloLocale.agentBrief(txt));hint('已复制到剪贴板')},'accent'))
  };
  $('ok').onclick=()=>$('modal').close();
  window.addEventListener('keydown',e=>{if(e.target.matches('input,select,button')||$('modal').open)return;
  if(e.code==='Space'){e.preventDefault();play()}if(e.key==='ArrowLeft')jump(atFrame-1);if(e.key==='ArrowRight')jump(atFrame+1)});
- player.src='/input/mix.m4a';
+ player.src='input/mix.m4a';
  rail();switchMode('live');jump(0);window.readyHUD=true
 }
 enter().catch(e=>hint('加载失败：'+e.message));

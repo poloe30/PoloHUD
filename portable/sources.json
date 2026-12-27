@@ -1,0 +1,17 @@
+{
+  "GyanD-FFmpeg": {
+    "filename": "ffmpeg-9.0.2.tar.xz",
+    "sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
+  },
+  "PyAV-FFmpeg": {
+    "filename": "ffmpeg-9.1.tar.xz",
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+  },
+  "PyAV-vendor": {
+    "filename": "pyav-ffmpeg-9.1-2.tar.gz",
+    "sha256": "005fb9ca395f61159f79fe8ddb0d6483ba4ddbe3fba0bf9dcc7d1cc4e111cbb1",
+    "url": "https://codeload.github.com/PyAV-Org/pyav-ffmpeg/tar.gz/refs/tags/9.1-2"
+  }
+}

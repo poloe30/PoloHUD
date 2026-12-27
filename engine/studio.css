@@ -10,3 +10,34 @@ main{display:grid;grid-template-columns:minmax(650px,1fr) 402px;gap:20px;padding
 #events button:last-child{color:#ffab98}input[type=checkbox]{accent-color:var(--acid);height:18px;width:18px}input[type=color]{width:67px;height:37px}input.field{width:100px}input[type=text]{width:100%;flex:1}
 select{max-width:100%}dialog{padding:30px;background:#20212b;border:1px solid #50525f;border-radius:12px;width:min(830px,96vw);color:#fff}dialog::backdrop{background:#050511bf}#explain{white-space:pre-line;line-height:1.7;margin:12px 0 22px}.wide{width:100%}.muted{color:var(--sub)}#explain .accent{margin-top:10px}progress{width:100%;accent-color:var(--acid)}.time{font:19px Consolas;color:var(--acid)}
 @media(max-width:1080px){main{display:block;padding:8px}header{height:auto;flex-wrap:wrap;padding:8px}aside{border:0;padding:0 4px 20px}#shots{grid-template-columns:repeat(4,1fr)}nav,.transport{flex-wrap:wrap}}
+/* The editor shares one layout across the four languages. */
+#locale { min-width: 102px; max-width: 145px; }
+header { height: auto; min-height: 72px; flex-wrap: wrap; }
+header .brand, header button, header label { white-space: nowrap; }
+header strong { overflow-wrap: anywhere; }
+nav, #views, .transport { flex-wrap: wrap; }
+#spot, #tip, #events, #explain, aside small { overflow-wrap: anywhere; }
+#panel input[type=text] { min-width: 6em; }
+#shots button { overflow-wrap: anywhere; }
+:lang(en) #pages button, :lang(ja) #pages button, :lang(en) .grid button, :lang(ja) .grid button {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+:lang(en) .row > button, :lang(ja) .row > button, :lang(en) select, :lang(ja) select {
+    font-size: 16px;
+    padding: 9px 10px;
+}
+:lang(ja) body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
+:lang(zh-Hant) body { font-family: "Microsoft JhengHei UI", sans-serif; }
+@media (max-width: 1130px) {
+    main { display: block; padding: 8px; }
+    aside { border: 0; padding: 0 4px 20px; }
+    #shots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    #pages, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    header { gap: 7px; }
+    header strong { width: 100%; margin: 0; padding: 0; border: 0; order: 3; }
+    #views button, header button, header label { padding: 7px; font-size: 14px; }
+    #head { flex-basis: 55%; }
+}

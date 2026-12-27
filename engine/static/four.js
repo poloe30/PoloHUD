@@ -110,7 +110,7 @@ function glyphV2(b){
  else if(['shot','fire','kit'].includes(id)){
  if(!overlay('gun'+(S.clipKey||S.k),0,0,54,35))shooterV2(S.gun||'splat',age,id==='fire')
  }else if(['wipe','quad'].includes(id)){text(id==='quad'?'×4':'WIPE',0,0,22,WHITE,55,1,true)}
- else {let key={snipe:'Charger_LongScope_00',roller:'Roller_Normal_00',sub:S.sub}[id]||S.actKit;
+ else {let key={blaster:'Blaster_Long_00',saber:'Saber_Normal_00',snipe:'Charger_LongScope_00',roller:'Roller_Normal_00',sub:S.sub}[id]||S.actKit;
  at(0,0,()=>{C.translate(-50,-40);path(form(key),null,WHITE,4)},-.15+.1*Math.cos(14*age),.51)}
  }
  C.restore();
